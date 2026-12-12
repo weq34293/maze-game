@@ -3,8 +3,8 @@
 
 export const VIEW = { w: 1280, h: 800 };
 export const HUD_H = 66;
-export const MAZE_BOX = { x: 22, y: 84, w: 902, h: 652 };
-export const PANEL = { x: 942, y: 84, w: 316, h: 692 };
+export const MAZE_BOX = { x: 16, y: 80, w: 928, h: 664 };
+export const PANEL = { x: 958, y: 80, w: 306, h: 700 };
 
 export const LEVELS = [
   { name: 'Sprout Court',       cols: 15, rows: 11, gates: 2,  vines: 1, wraiths: 0, seeds: 2, par: 75,  gatePeriod: 15, blurb: 'The hedges are young here. Learn their turning.' },
@@ -30,18 +30,24 @@ export const TUNING = {
   exploreRadius: 2,         // cells marked explored around the keeper
   flareRadius: 4.2,
   flareStunSec: 4,
+  emberTrailLifeSec: 4,     // dash leaves a burning trail this long
+  emberTrailStunSec: 2.5,   // a wraith that steps in it is stunned
+  exitHintSec: 5,           // flare wind-leaves point to the exit this long
 };
 
 export const PALETTE = {
-  night: '#07131a', night2: '#0b1e28',
-  soil: '#2a2118', soilLit: '#4a3823', soilSeen: '#382b1c',
-  hedge: '#1d4d33', hedgeHi: '#2f7a4c', hedgeEdge: '#57b877',
-  brass: '#c9973f', brassHi: '#f2c96b',
-  thorn: '#a02c4e', thornHi: '#e0527a',
-  gold: '#ffc94d', ember: '#ff8a3d', flare: '#7fd4ff',
-  wraith: '#9a7bff', keeper: '#2ec4b6',
-  ink: '#eaf6f0', dim: '#9db8ad', panel: '#0e2430', panelEdge: '#1f4256',
-  parchment: '#16282f',
+  // Twilight garden, deliberately bright: cream stone, thick green hedges,
+  // magenta thorns and gold — readable even shrunk to a contact sheet.
+  night: '#2b1d3f', night2: '#4a2a52',
+  soil: '#e8d9b0', soilLit: '#f7ead0', soilSeen: '#f2d492',
+  soilCold: '#b9b3cc', soilCold2: '#a8a2c2',
+  hedge: '#1e6b3a', hedgeHi: '#2f9e57', hedgeEdge: '#7ed491', hedgeShadow: '#123d22',
+  brass: '#b97e1e', brassHi: '#ffd166',
+  thorn: '#c2185b', thornHi: '#ff5c8a',
+  gold: '#ffb703', ember: '#fb8500', flare: '#219ebc',
+  wraith: '#7b2cbf', keeper: '#e4572e',
+  ink: '#fff7e6', dim: '#d8c9e8', panel: '#33204d', panelEdge: '#7b5ea7',
+  parchment: '#f7ead0',
 };
 
 export const fmtTime = (s) => {

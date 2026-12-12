@@ -1,5 +1,6 @@
-// render.js — all drawing: the hedge maze, keeper, wraiths, HUD, minimap
-// and screens. One job: make the state readable at a glance, exit first.
+// render.js — all drawing: the twilight-garden maze, keeper, wraiths, HUD,
+// minimap and screens. One job: stay readable shrunk to a contact sheet —
+// bright cream stone, thick hedges, oversized subjects, exit first.
 
 import { VIEW, MAZE_BOX, PANEL, PALETTE as C, LEVELS, TUNING, fmtTime } from './config.js';
 import { parseEdge } from './maze.js';
@@ -40,18 +41,27 @@ function glowDot(ctx, x, y, r, color, alpha = 0.5) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
+function pill(ctx, cx, cy, label, { font = `900 14px ${SANS}`, bg = 'rgba(51,32,77,0.95)', fg = '#fff7e6', edge = C.gold } = {}) {
+  ctx.font = font;
+  const w = ctx.measureText(label).width + 22, h = 26;
+  rr(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
+  ctx.fillStyle = bg; ctx.fill();
+  ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, label, cx, cy + 1, { font, color: fg, align: 'center' });
+  return w;
+}
 
 export function render(ctx, world, input) {
   world.buttons = [];
   const t = world.time;
-  // Night backdrop with drifting fireflies.
+  // Twilight sky backdrop with drifting petals — a garden at dusk, not a cave.
   const bg = ctx.createLinearGradient(0, 0, 0, VIEW.h);
-  bg.addColorStop(0, C.night2); bg.addColorStop(1, C.night);
+  bg.addColorStop(0, '#5b2a63'); bg.addColorStop(0.55, '#3d2050'); bg.addColorStop(1, '#2b1d3f');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
-  for (let i = 0; i < 46; i++) {
-    const fx = hash2(i, 7) * VIEW.w + Math.sin(t * 0.4 + i) * 14;
-    const fy = hash2(i, 13) * VIEW.h + Math.cos(t * 0.3 + i * 1.7) * 10;
-    glowDot(ctx, fx, fy, 7, '#ffe9a3', 0.10 + 0.08 * Math.sin(t * 1.6 + i * 2.3));
+  for (let i = 0; i < 40; i++) {
+    const fx = hash2(i, 7) * VIEW.w + Math.sin(t * 0.35 + i) * 16;
+    const fy = hash2(i, 13) * VIEW.h + Math.cos(t * 0.28 + i * 1.7) * 12;
+    glowDot(ctx, fx, fy, 8, '#ffd6e8', 0.10 + 0.07 * Math.sin(t * 1.4 + i * 2.3));
   }
 
   ctx.save();
@@ -65,7 +75,7 @@ export function render(ctx, world, input) {
   drawPanel(ctx, world, input);
 
   if (world.flash > 0) {
-    ctx.fillStyle = `rgba(154,123,255,${world.flash * 0.28})`;
+    ctx.fillStyle = `rgba(123,44,191,${world.flash * 0.30})`;
     ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   }
   if (world.toast && t < world.toast.until && world.screen === 'playing') drawToast(ctx, world);
@@ -80,11 +90,11 @@ export function render(ctx, world, input) {
     const { x, y } = input.mouse;
     if (cellFromPoint(world, x, y).inside) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(x, y, 11 + Math.sin(t * 5) * 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(33,158,188,0.95)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(x, y, 13 + Math.sin(t * 5) * 1.5, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x - 16, y); ctx.lineTo(x - 6, y); ctx.moveTo(x + 6, y); ctx.lineTo(x + 16, y);
-      ctx.moveTo(x, y - 16); ctx.lineTo(x, y - 6); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + 16);
+      ctx.moveTo(x - 19, y); ctx.lineTo(x - 7, y); ctx.moveTo(x + 7, y); ctx.lineTo(x + 19, y);
+      ctx.moveTo(x, y - 19); ctx.lineTo(x, y - 7); ctx.moveTo(x, y + 7); ctx.lineTo(x, y + 19);
       ctx.stroke(); ctx.restore();
     }
   }
@@ -98,44 +108,47 @@ function drawMaze(ctx, world) {
   const Y = (cy) => oy + cy * cell;
   const t = world.time;
 
-  // Frame and soil. Explored ground is warm; unexplored is cold and dim, so
-  // the map visibly fills in as the keeper walks.
-  rr(ctx, ox - 10, oy - 10, cell * m.cols + 20, cell * m.rows + 20, 16);
-  ctx.fillStyle = '#0a1a22'; ctx.fill();
-  ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+  // Garden frame and stone-slab floor. Explored slabs are warm gold-cream;
+  // unexplored are pale lilac — the whole maze stays legible, and the map
+  // visibly fills with gold as the keeper walks.
+  rr(ctx, ox - 12, oy - 12, cell * m.cols + 24, cell * m.rows + 24, 18);
+  ctx.fillStyle = '#f7ead0'; ctx.fill();
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 3; ctx.stroke();
   for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) {
     const seen = world.explored[y][x];
-    ctx.fillStyle = seen ? ((x + y) % 2 ? C.soilSeen : C.soilLit) : ((x + y) % 2 ? '#16242c' : '#1a2a33');
+    ctx.fillStyle = seen
+      ? ((x + y) % 2 ? C.soilSeen : C.soilLit)
+      : ((x + y) % 2 ? C.soilCold : C.soilCold2);
     ctx.fillRect(X(x), Y(y), cell, cell);
-    if (seen && hash2(x, y) > 0.72) { // pebbles and grass tufts on walked ground
-      ctx.fillStyle = 'rgba(87,184,119,0.35)';
-      const gx = X(x) + cell * (0.2 + hash2(x, y + 40) * 0.6), gy = Y(y) + cell * 0.78;
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath(); ctx.moveTo(gx + i * 3, gy); ctx.lineTo(gx + i * 4.4, gy - cell * 0.16); ctx.lineTo(gx + i * 3 + 2, gy); ctx.fill();
+    ctx.strokeStyle = seen ? 'rgba(185,126,30,0.28)' : 'rgba(90,80,130,0.30)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(X(x) + 0.5, Y(y) + 0.5, cell - 1, cell - 1);
+    if (seen && hash2(x, y) > 0.78) { // flowers on walked ground
+      const fx = X(x) + cell * (0.22 + hash2(x, y + 40) * 0.56), fy = Y(y) + cell * 0.80;
+      ctx.fillStyle = hash2(x + 9, y) > 0.5 ? '#ff5c8a' : '#ffb703';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath(); ctx.arc(fx + Math.cos(a) * cell * 0.055, fy + Math.sin(a) * cell * 0.055, cell * 0.05, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.fillStyle = '#fff7e6';
+      ctx.beginPath(); ctx.arc(fx, fy, cell * 0.04, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  // Lantern trail: where the keeper has just walked, still glowing.
-  for (const p of world.player.trail) {
-    const age = t - p.t;
-    if (age > 6) continue;
-    glowDot(ctx, X(p.x), Y(p.y), cell * 0.34, '#ffc94d', 0.16 * (1 - age / 6));
-  }
-
-  drawPortal(ctx, world, X, Y, cell);
-  for (const b of m.braziers) drawBrazier(ctx, world, b, X, Y, cell);
+  drawVisitedFootprints(ctx, world, X, Y, cell);
+  drawEmberTrail(ctx, world, X, Y, cell);
+  if (world.time < world.exitHintUntil) drawExitHintLeaves(ctx, world, X, Y, cell);
 
   drawHedges(ctx, world, X, Y, cell);
   for (const v of m.vines) if (!v.burned) drawVine(ctx, world, v, X, Y, cell);
   for (const g of m.gates) drawGate(ctx, world, g, X, Y, cell);
+  drawPortal(ctx, world, X, Y, cell);
+  for (const b of m.braziers) drawBrazier(ctx, world, b, X, Y, cell);
 
-  // Start marker.
-  glowDot(ctx, X(m.start.x + 0.5), Y(m.start.y + 0.5), cell * 0.8, '#2ec4b6', 0.35);
-  rr(ctx, X(m.start.x + 0.5) - 27, Y(m.start.y + 0.06), 54, 17, 8);
-  ctx.fillStyle = 'rgba(8,40,38,0.92)'; ctx.fill();
-  ctx.strokeStyle = C.keeper; ctx.lineWidth = 1.3; ctx.stroke();
-  text(ctx, 'START', X(m.start.x + 0.5), Y(m.start.y + 0.06) + 9, { font: `800 10.5px ${SANS}`, color: '#7fe8db', align: 'center' });
+  // Start marker, big enough to read at thumbnail size.
+  glowDot(ctx, X(m.start.x + 0.5), Y(m.start.y + 0.5), cell * 0.9, '#2ec4b6', 0.4);
+  pill(ctx, X(m.start.x + 0.5), Y(m.start.y + 0.16), 'START',
+    { font: `900 13px ${SANS}`, bg: 'rgba(10,80,74,0.95)', fg: '#a7f3ea', edge: '#2ec4b6' });
 
   for (const w of world.wraiths) drawWraith(ctx, world, w, X, Y, cell);
   drawKeeper(ctx, world, X, Y, cell);
@@ -143,8 +156,8 @@ function drawMaze(ctx, world) {
   // Particles and rings, in cell space.
   for (const r of world.rings) {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, r.life) * 0.8;
-    ctx.strokeStyle = r.color; ctx.lineWidth = 3;
+    ctx.globalAlpha = Math.max(0, r.life) * 0.85;
+    ctx.strokeStyle = r.color; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(X(r.x), Y(r.y), r.r * cell, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
@@ -152,57 +165,121 @@ function drawMaze(ctx, world) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), Math.max(1.4, p.size * cell), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), Math.max(2, p.size * cell), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
-  // Darkness falls away from the lantern; the maze stays readable, the
-  // keeper's pool of light is the warm heart of the picture.
-  const px = X(world.player.x), py = Y(world.player.y);
-  const dark = ctx.createRadialGradient(px, py, cell * TUNING.lightRadius * 0.55, px, py, cell * TUNING.lightRadius * 2.5);
-  dark.addColorStop(0, 'rgba(3,10,16,0)');
-  dark.addColorStop(1, 'rgba(3,10,16,0.52)');
-  ctx.save();
-  rr(ctx, ox, oy, cell * m.cols, cell * m.rows, 8); ctx.clip();
-  ctx.fillStyle = dark; ctx.fillRect(ox, oy, cell * m.cols, cell * m.rows);
-  ctx.restore();
-  glowDot(ctx, px, py, cell * TUNING.lightRadius * 1.15, '#ffbe55', 0.20);
+  // Pickups and the portal label sit above everything: never hidden.
   for (const s of m.seeds) if (!s.taken) drawSeed(ctx, world, s, X, Y, cell);
-  for (const e of m.embers) if (!e.taken) drawFlame(ctx, X(e.x + 0.5), Y(e.y + 0.55), cell * 0.30, t + e.x, '#ff8a3d');
+  for (const e of m.embers) if (!e.taken) drawFlame(ctx, X(e.x + 0.5), Y(e.y + 0.62), cell * 0.42, t + e.x, '#fb8500');
   for (const f of m.flares) if (!f.taken) drawCrystal(ctx, world, f, X, Y, cell);
   drawPortalLabel(ctx, world, X, Y, cell);
 
-  // Gate countdown strip across the top of the maze.
+  // Gate countdown banner across the top of the maze.
   if (world.screen === 'playing' && m.gates.length) {
     const frac = Math.max(0, world.gateClock / world.level.gatePeriod);
     const warn = world.gateClock <= 1.0;
-    const bw = 300, bx = ox + (cell * m.cols - bw) / 2, by = oy - 34;
-    rr(ctx, bx, by, bw, 22, 11);
-    ctx.fillStyle = warn ? 'rgba(160,44,78,0.92)' : 'rgba(14,36,48,0.92)'; ctx.fill();
-    ctx.strokeStyle = warn ? C.thornHi : C.brass; ctx.lineWidth = 1.6; ctx.stroke();
-    rr(ctx, bx + 3, by + 3, (bw - 6) * frac, 16, 8);
-    ctx.fillStyle = warn ? '#ffb3c6' : 'rgba(201,151,63,0.55)'; ctx.fill();
-    text(ctx, warn ? '⚠ THE HEDGES TURN NOW' : `⚙ HEDGES TURN IN ${world.gateClock.toFixed(1)}s`,
-      bx + bw / 2, by + 11.5, { font: `800 12.5px ${SANS}`, color: warn ? '#fff' : C.brassHi, align: 'center' });
+    const bw = 380, bx = ox + (cell * m.cols - bw) / 2, by = Math.max(oy - 40, 68);
+    rr(ctx, bx, by, bw, 30, 15);
+    ctx.fillStyle = warn ? '#c2185b' : 'rgba(51,32,77,0.95)'; ctx.fill();
+    ctx.strokeStyle = warn ? '#ffd6e8' : C.brassHi; ctx.lineWidth = 2.2; ctx.stroke();
+    rr(ctx, bx + 4, by + 4, (bw - 8) * frac, 22, 11);
+    ctx.fillStyle = warn ? 'rgba(255,214,232,0.55)' : 'rgba(255,183,3,0.45)'; ctx.fill();
+    text(ctx, warn ? '⚠ THE HEDGES TURN NOW!' : `⚙ ${m.gates.length} HEDGES TURN IN ${world.gateClock.toFixed(1)}s`,
+      bx + bw / 2, by + 15.5, { font: `900 15.5px ${SANS}`, color: '#fff7e6', align: 'center' });
   }
+}
+
+// Golden footprint route: every cell the keeper has walked, joined up.
+function drawVisitedFootprints(ctx, world, X, Y, cell) {
+  const path = world.visitedPath;
+  if (!path || path.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(251,133,0,0.55)';
+  ctx.lineWidth = Math.max(5, cell * 0.20);
+  ctx.beginPath();
+  path.forEach((c, i) => {
+    const px = X(c.x + 0.5), py = Y(c.y + 0.5);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,247,230,0.9)';
+  ctx.lineWidth = Math.max(2, cell * 0.07);
+  ctx.setLineDash([1, cell * 0.30]);
+  ctx.beginPath();
+  path.forEach((c, i) => {
+    const px = X(c.x + 0.5), py = Y(c.y + 0.5);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
+// The dash's burning ember trail: a line of flames that stuns wraiths.
+function drawEmberTrail(ctx, world, X, Y, cell) {
+  for (const p of world.emberTrail) {
+    const left = Math.max(0, p.until - world.time) / TUNING.emberTrailLifeSec;
+    if (left <= 0) continue;
+    glowDot(ctx, X(p.x), Y(p.y), cell * 0.62, '#fb8500', 0.55 * left);
+    drawFlame(ctx, X(p.x), Y(p.y) + cell * 0.18, cell * 0.42 * (0.5 + left * 0.6),
+      world.time * 1.6 + p.x * 3 + p.y, '#fb8500');
+  }
+}
+
+// Flare wind-leaves streaming along the true route toward the exit.
+function drawExitHintLeaves(ctx, world, X, Y, cell) {
+  const path = world.exitHintPath;
+  if (!path || path.length < 2) return;
+  const fade = Math.min(1, (world.exitHintUntil - world.time) / 1.2);
+  ctx.save();
+  ctx.globalAlpha = 0.95 * fade;
+  for (let i = 1; i < Math.min(path.length, 10); i++) {
+    const a = path[i - 1], b = path[i];
+    const wob = Math.sin(world.time * 6 - i * 0.9) * 0.08;
+    const cx = X((a.x + b.x) / 2 + 0.5), cy = Y((a.y + b.y) / 2 + 0.5 + wob);
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.fillStyle = '#2f9e57';
+    ctx.strokeStyle = '#fff7e6'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cell * 0.42, 0);
+    ctx.quadraticCurveTo(0, -cell * 0.32, -cell * 0.42, 0);
+    ctx.quadraticCurveTo(0, cell * 0.32, cell * 0.42, 0);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#14532d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-cell * 0.36, 0); ctx.lineTo(cell * 0.36, 0); ctx.stroke();
+    ctx.fillStyle = '#ffb703';
+    ctx.beginPath(); ctx.arc(cell * 0.30, 0, cell * 0.07, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function hedgeSegment(ctx, x0, y0, x1, y1, cell, seedA, seedB) {
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = '#123524'; ctx.lineWidth = cell * 0.40;
-  ctx.beginPath(); ctx.moveTo(x0, y0 + cell * 0.045); ctx.lineTo(x1, y1 + cell * 0.045); ctx.stroke();
-  ctx.strokeStyle = C.hedge; ctx.lineWidth = cell * 0.34;
+  // Drop shadow, thick body, sunlit top — a hedge you can read at 25% zoom.
+  ctx.strokeStyle = 'rgba(43,29,63,0.35)'; ctx.lineWidth = cell * 0.50;
+  ctx.beginPath(); ctx.moveTo(x0, y0 + cell * 0.10); ctx.lineTo(x1, y1 + cell * 0.10); ctx.stroke();
+  ctx.strokeStyle = C.hedgeShadow; ctx.lineWidth = cell * 0.47;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  ctx.strokeStyle = C.hedgeHi; ctx.lineWidth = cell * 0.15;
-  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.05); ctx.lineTo(x1, y1 - cell * 0.05); ctx.stroke();
-  // Leaf speckle, stable per segment.
-  ctx.fillStyle = 'rgba(120,220,150,0.5)';
-  for (let i = 0; i < 5; i++) {
-    const f = 0.12 + hash2(seedA * 7 + i, seedB * 11) * 0.76;
-    const lx = x0 + (x1 - x0) * f + (hash2(seedB + i, seedA) - 0.5) * cell * 0.14;
-    const ly = y0 + (y1 - y0) * f + (hash2(seedA + i, seedB + 3) - 0.5) * cell * 0.14;
-    ctx.beginPath(); ctx.arc(lx, ly, Math.max(1.2, cell * 0.045), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = C.hedge; ctx.lineWidth = cell * 0.40;
+  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.03); ctx.lineTo(x1, y1 - cell * 0.03); ctx.stroke();
+  ctx.strokeStyle = C.hedgeHi; ctx.lineWidth = cell * 0.18;
+  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.10); ctx.lineTo(x1, y1 - cell * 0.10); ctx.stroke();
+  // Leaf speckle and garden flowers, stable per segment.
+  for (let i = 0; i < 6; i++) {
+    const f = 0.10 + hash2(seedA * 7 + i, seedB * 11) * 0.80;
+    const lx = x0 + (x1 - x0) * f + (hash2(seedB + i, seedA) - 0.5) * cell * 0.20;
+    const ly = y0 + (y1 - y0) * f - cell * 0.06 + (hash2(seedA + i, seedB + 3) - 0.5) * cell * 0.16;
+    ctx.fillStyle = 'rgba(126,212,145,0.75)';
+    ctx.beginPath(); ctx.arc(lx, ly, Math.max(1.6, cell * 0.06), 0, Math.PI * 2); ctx.fill();
+    if (hash2(seedA + i * 3, seedB + 21) > 0.62) {
+      ctx.fillStyle = hash2(seedB + i, seedA + 5) > 0.5 ? '#ff8fab' : '#ffd166';
+      ctx.beginPath(); ctx.arc(lx + cell * 0.05, ly - cell * 0.05, Math.max(1.8, cell * 0.065), 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -216,10 +293,11 @@ function drawHedges(ctx, world, X, Y, cell) {
     if (x === m.cols - 1 && c.e) hedgeSegment(ctx, X(x + 1), Y(y), X(x + 1), Y(y + 1), cell, x * 5, y + 9);
     if (y === m.rows - 1 && c.s) hedgeSegment(ctx, X(x), Y(y + 1), X(x + 1), Y(y + 1), cell, x, y * 3 + 9);
   }
-  // Stone posts where hedges meet.
-  ctx.fillStyle = '#5a6b66';
+  // Pale stone posts where hedges meet.
   for (let y = 0; y <= m.rows; y++) for (let x = 0; x <= m.cols; x++) {
-    ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(1.6, cell * 0.07), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8dcc0';
+    ctx.strokeStyle = 'rgba(90,70,40,0.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(2.2, cell * 0.09), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 }
 
@@ -230,167 +308,216 @@ function edgeEnds(gate, X, Y) {
     : { x0: X(x), y0: Y(y + 1), x1: X(x + 1), y1: Y(y + 1), mx: X(x + 0.5), my: Y(y + 1), vertical: false };
 }
 
+// A brass turning gate spanning the whole corridor: posts, door bars, a big
+// gear with a countdown ring and a curved turn arrow.
 function drawGate(ctx, world, gate, X, Y, cell) {
   const e = edgeEnds(gate, X, Y);
   const warn = world.screen === 'playing' && world.gateClock <= 1.0;
   const { x, y } = parseEdge(gate.edge);
   if (gate.open) {
-    // Open: brass posts and a dashed ghost of where the hedge will swing shut.
     ctx.save();
-    ctx.strokeStyle = warn ? 'rgba(224,82,122,0.95)' : 'rgba(242,201,107,0.55)';
-    ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = warn ? '#ff2e7e' : 'rgba(185,126,30,0.85)';
+    ctx.lineWidth = Math.max(3, cell * 0.09); ctx.setLineDash([cell * 0.16, cell * 0.12]);
     ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke();
-    ctx.setLineDash([]);
-    for (const [px, py] of [[e.x0, e.y0], [e.x1, e.y1]]) {
-      ctx.fillStyle = C.brass;
-      ctx.beginPath(); ctx.arc(px, py, cell * 0.13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.brassHi;
-      ctx.beginPath(); ctx.arc(px - cell * 0.04, py - cell * 0.04, cell * 0.055, 0, Math.PI * 2); ctx.fill();
-    }
     ctx.restore();
   } else {
     hedgeSegment(ctx, e.x0, e.y0, e.x1, e.y1, cell, x + 31, y + 17);
     ctx.save();
-    ctx.strokeStyle = warn ? C.thornHi : C.brassHi; ctx.lineWidth = Math.max(2.6, cell * 0.09);
-    const pxn = e.vertical ? cell * 0.13 : 0, pyn = e.vertical ? 0 : cell * 0.13;
+    ctx.strokeStyle = warn ? '#ff2e7e' : C.brassHi;
+    ctx.lineWidth = Math.max(4, cell * 0.12); ctx.lineCap = 'round';
+    const pxn = e.vertical ? cell * 0.17 : 0, pyn = e.vertical ? 0 : cell * 0.17;
     for (const sgn of [-1, 1]) {
       ctx.beginPath(); ctx.moveTo(e.x0 + pxn * sgn, e.y0 + pyn * sgn); ctx.lineTo(e.x1 + pxn * sgn, e.y1 + pyn * sgn); ctx.stroke();
     }
+    // Cross bars so it reads as a door, not a wall.
+    for (const f of [0.28, 0.72]) {
+      const bx = e.x0 + (e.x1 - e.x0) * f, by = e.y0 + (e.y1 - e.y0) * f;
+      ctx.beginPath();
+      ctx.moveTo(bx - pxn, by - pyn); ctx.lineTo(bx + pxn, by + pyn);
+      ctx.stroke();
+    }
     ctx.restore();
   }
-  // Gear at the hinge centre: the "this turns" tell, spinning as it swings.
+  // Brass posts at both ends.
+  for (const [px, py] of [[e.x0, e.y0], [e.x1, e.y1]]) {
+    ctx.fillStyle = C.brass;
+    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, cell * 0.19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.brassHi;
+    ctx.beginPath(); ctx.arc(px - cell * 0.05, py - cell * 0.05, cell * 0.08, 0, Math.PI * 2); ctx.fill();
+  }
+  if (warn) glowDot(ctx, e.mx, e.my, cell * 1.05, '#ff2e7e', 0.5 + 0.25 * Math.sin(world.time * 14));
+  // Countdown ring around the gear: time until this gate turns.
+  const frac = Math.max(0, Math.min(1, world.gateClock / world.level.gatePeriod));
+  ctx.save();
+  ctx.strokeStyle = 'rgba(51,32,77,0.55)'; ctx.lineWidth = Math.max(3.5, cell * 0.09);
+  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.40, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = warn ? '#ff2e7e' : C.gold;
+  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.40, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+  // Curved turn arrow.
+  const aa = world.time * 1.8 + gate.phase * Math.PI;
+  ctx.strokeStyle = warn ? '#ff2e7e' : '#6b4a08'; ctx.lineWidth = Math.max(2.6, cell * 0.07); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.52, aa, aa + Math.PI * 0.9); ctx.stroke();
+  const hx = e.mx + Math.cos(aa + Math.PI * 0.9) * cell * 0.52;
+  const hy = e.my + Math.sin(aa + Math.PI * 0.9) * cell * 0.52;
+  ctx.fillStyle = warn ? '#ff2e7e' : '#6b4a08';
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(aa + Math.PI * 0.9 + Math.PI / 2);
+  ctx.beginPath();
+  ctx.moveTo(0, -cell * 0.14); ctx.lineTo(cell * 0.11, cell * 0.08); ctx.lineTo(-cell * 0.11, cell * 0.08);
+  ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.restore();
+  // Gear at the hinge centre, spinning as it swings.
   const spin = world.time * 0.7 + gate.anim * 9 + (gate.phase * Math.PI);
   ctx.save();
   ctx.translate(e.mx, e.my); ctx.rotate(spin);
-  ctx.fillStyle = warn ? '#ffb3c6' : C.brassHi;
-  const gr = cell * 0.205;
+  ctx.fillStyle = warn ? '#ffd6e8' : C.brassHi;
+  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.6;
+  const gr = cell * 0.27;
   for (let i = 0; i < 6; i++) {
     ctx.rotate(Math.PI / 3);
-    ctx.fillRect(-gr * 0.28, -gr * 1.25, gr * 0.56, gr * 0.55);
+    ctx.fillRect(-gr * 0.30, -gr * 1.30, gr * 0.60, gr * 0.58);
   }
-  ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#5c4315';
-  ctx.beginPath(); ctx.arc(0, 0, gr * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#6b4a08';
+  ctx.beginPath(); ctx.arc(0, 0, gr * 0.44, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  if (warn) glowDot(ctx, e.mx, e.my, cell * 0.85, '#e0527a', 0.4 + 0.25 * Math.sin(world.time * 14));
+  if (warn) {
+    pill(ctx, e.mx, e.my - cell * 0.78, 'TURN!',
+      { font: `900 12px ${SANS}`, bg: '#c2185b', fg: '#fff', edge: '#ffd6e8' });
+  }
 }
 
+// A fat magenta bramble plugging the corridor, flame badge at its heart.
 function drawVine(ctx, world, vine, X, Y, cell) {
   const e = edgeEnds(vine, X, Y);
   const t = world.time;
   ctx.save();
   ctx.lineCap = 'round';
-  // Thorny bramble: two crossing zigzag stems with spikes and dark leaves.
-  for (const [off, color, w] of [[0, C.thorn, 0.16], [0.09, '#6e1d38', 0.11]]) {
-    ctx.strokeStyle = color; ctx.lineWidth = Math.max(2.4, cell * w);
+  for (const [off, color, w] of [[0, C.thorn, 0.30], [0.13, '#7f0f3e', 0.20], [-0.13, C.thornHi, 0.16]]) {
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(4, cell * w);
     ctx.beginPath();
     const steps = 6;
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
-      const sway = Math.sin(f * Math.PI * 3 + t * 1.3) * cell * 0.10;
+      const sway = Math.sin(f * Math.PI * 3 + t * 1.3) * cell * 0.13;
       const px = e.x0 + (e.x1 - e.x0) * f + (e.vertical ? sway + off * cell : 0);
       const py = e.y0 + (e.y1 - e.y0) * f + (e.vertical ? 0 : sway + off * cell);
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.stroke();
   }
-  ctx.fillStyle = C.thornHi;
+  // Big thorn spikes.
+  ctx.fillStyle = '#ffd6e8';
+  ctx.strokeStyle = '#7f0f3e'; ctx.lineWidth = 1.4;
   for (let i = 0; i < 7; i++) {
-    const f = 0.08 + i * 0.14;
+    const f = 0.06 + i * 0.145;
     const px = e.x0 + (e.x1 - e.x0) * f, py = e.y0 + (e.y1 - e.y0) * f;
     const dir = i % 2 ? 1 : -1;
     ctx.beginPath();
     ctx.moveTo(px, py);
-    ctx.lineTo(px + (e.vertical ? dir * cell * 0.22 : cell * 0.06), py + (e.vertical ? cell * 0.06 : dir * cell * 0.22));
-    ctx.lineTo(px + (e.vertical ? 0 : cell * 0.12), py + (e.vertical ? cell * 0.12 : 0));
-    ctx.fill();
+    ctx.lineTo(px + (e.vertical ? dir * cell * 0.34 : cell * 0.08), py + (e.vertical ? cell * 0.08 : dir * cell * 0.34));
+    ctx.lineTo(px + (e.vertical ? 0 : cell * 0.17), py + (e.vertical ? cell * 0.17 : 0));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Dark berries.
+  ctx.fillStyle = '#4a0e2e';
+  for (let i = 0; i < 5; i++) {
+    const f = 0.14 + i * 0.18;
+    const px = e.x0 + (e.x1 - e.x0) * f + (e.vertical ? cell * 0.10 : 0);
+    const py = e.y0 + (e.y1 - e.y0) * f + (e.vertical ? 0 : cell * 0.10);
+    ctx.beginPath(); ctx.arc(px, py, cell * 0.09, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+  // Flame badge: this is the thing embers burn.
+  ctx.fillStyle = '#fff7e6';
+  ctx.strokeStyle = C.ember; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  text(ctx, '🔥', e.mx, e.my + 1, { font: `${Math.max(15, cell * 0.42)}px ${SANS}`, align: 'center' });
   const near = world.screen === 'playing' && world.nearestVine()?.vine === vine;
   if (near) {
-    glowDot(ctx, e.mx, e.my, cell * 0.9, '#ff8a3d', 0.45);
-    rr(ctx, e.mx - 52, e.my - cell * 0.72 - 13, 104, 24, 12);
-    ctx.fillStyle = 'rgba(20,12,6,0.92)'; ctx.fill();
-    ctx.strokeStyle = C.ember; ctx.lineWidth = 1.5; ctx.stroke();
-    text(ctx, world.embers > 0 ? '🔥 E — BURN VINE' : '🔥 NEED AN EMBER', e.mx, e.my - cell * 0.72, { font: `800 11.5px ${SANS}`, color: '#ffd9ae', align: 'center' });
+    glowDot(ctx, e.mx, e.my, cell * 1.1, '#fb8500', 0.5);
+    pill(ctx, e.mx, e.my - cell * 0.85, world.embers > 0 ? '🔥 E — BURN VINE' : '🔥 NEED AN EMBER',
+      { font: `900 14px ${SANS}`, bg: 'rgba(74,32,4,0.95)', fg: '#ffe3c2', edge: C.ember });
   }
 }
 
+// A grand portal arch with a light column — the exit reads from anywhere.
 function drawPortal(ctx, world, X, Y, cell) {
   const m = world.maze, t = world.time;
   const cx = X(m.exit.x + 0.5), cy = Y(m.exit.y + 0.5);
   const open = world.portalOpen;
-  const main = open ? C.gold : '#c8a24d';
-  // Beacon column so the exit is findable from anywhere.
-  const beam = ctx.createLinearGradient(0, cy - cell * 2.6, 0, cy);
-  beam.addColorStop(0, 'rgba(0,0,0,0)');
-  beam.addColorStop(1, open ? 'rgba(255,201,77,0.40)' : 'rgba(255,201,77,0.26)');
+  const main = open ? C.gold : '#d9a441';
+  const beam = ctx.createLinearGradient(0, cy - cell * 3.2, 0, cy);
+  beam.addColorStop(0, 'rgba(255,183,3,0)');
+  beam.addColorStop(1, open ? 'rgba(255,183,3,0.55)' : 'rgba(255,183,3,0.38)');
   ctx.fillStyle = beam;
-  ctx.fillRect(cx - cell * 0.30, cy - cell * 2.6, cell * 0.60, cell * 2.6);
-  glowDot(ctx, cx, cy, cell * (open ? 1.7 : 1.35), '#ffc94d', open ? 0.55 : 0.42);
-  // Stone arch.
+  ctx.fillRect(cx - cell * 0.42, cy - cell * 3.2, cell * 0.84, cell * 3.2);
+  glowDot(ctx, cx, cy, cell * (open ? 2.0 : 1.6), '#ffb703', open ? 0.6 : 0.45);
   ctx.save();
-  ctx.strokeStyle = open ? '#8a6a3c' : '#97a89e'; ctx.lineWidth = cell * 0.22; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.28, cell * 0.42, Math.PI, 0); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - cell * 0.42, cy + cell * 0.28); ctx.lineTo(cx - cell * 0.42, cy + cell * 0.46); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx + cell * 0.42, cy + cell * 0.28); ctx.lineTo(cx + cell * 0.42, cy + cell * 0.46); ctx.stroke();
-  // Swirl.
+  // Stone pillars and arch, wider than one cell.
+  ctx.strokeStyle = open ? '#8a5a12' : '#7a6a8f';
+  ctx.lineWidth = cell * 0.30; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.30, cell * 0.62, Math.PI, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - cell * 0.62, cy + cell * 0.30); ctx.lineTo(cx - cell * 0.62, cy + cell * 0.62); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + cell * 0.62, cy + cell * 0.30); ctx.lineTo(cx + cell * 0.62, cy + cell * 0.62); ctx.stroke();
+  ctx.strokeStyle = open ? '#ffd166' : '#cbb8e8'; ctx.lineWidth = cell * 0.10;
+  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.30, cell * 0.62, Math.PI, 0); ctx.stroke();
+  // Swirl inside.
   for (let i = 0; i < 3; i++) {
-    ctx.strokeStyle = i % 2 ? main : (open ? '#fff3c4' : '#a9bfd2');
-    ctx.globalAlpha = 0.85 - i * 0.2;
-    ctx.lineWidth = Math.max(2, cell * (0.10 - i * 0.025));
+    ctx.strokeStyle = i % 2 ? main : (open ? '#fff3c4' : '#8ecae6');
+    ctx.globalAlpha = 0.95 - i * 0.2;
+    ctx.lineWidth = Math.max(3, cell * (0.14 - i * 0.035));
     ctx.beginPath();
-    ctx.arc(cx, cy + cell * 0.10, cell * (0.34 - i * 0.09), t * (open ? 2.2 : 0.7) + i * 2.1, t * (open ? 2.2 : 0.7) + i * 2.1 + Math.PI * 1.35);
+    ctx.arc(cx, cy + cell * 0.12, cell * (0.46 - i * 0.12),
+      t * (open ? 2.4 : 0.8) + i * 2.1, t * (open ? 2.4 : 0.8) + i * 2.1 + Math.PI * 1.35);
     ctx.stroke();
   }
   ctx.restore();
-
 }
 
 function drawPortalLabel(ctx, world, X, Y, cell) {
   const m = world.maze;
   const cx = X(m.exit.x + 0.5), cy = Y(m.exit.y + 0.5);
   const open = world.portalOpen;
-  // Seed pips above the arch: what the portal still wants.
+  // Big seed pips: what the portal still wants.
   for (let i = 0; i < world.level.seeds; i++) {
-    const px = cx + (i - (world.level.seeds - 1) / 2) * cell * 0.34;
-    const py = cy - cell * 0.58;
+    const px = cx + (i - (world.level.seeds - 1) / 2) * cell * 0.44;
+    const py = cy - cell * 0.62;
     ctx.save();
-    ctx.fillStyle = i < world.seedsHeld ? C.gold : 'rgba(20,34,44,0.9)';
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(px, py, cell * 0.13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = i < world.seedsHeld ? C.gold : 'rgba(51,32,77,0.92)';
+    ctx.strokeStyle = '#fff7e6'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(px, py, cell * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (i < world.seedsHeld) {
+      text(ctx, '★', px, py + 1, { font: `900 ${Math.max(11, cell * 0.26)}px ${SANS}`, color: '#6b4a08', align: 'center' });
+    }
     ctx.restore();
   }
-  const exitLabel = open ? '✦ EXIT OPEN ✦' : '★ EXIT ★';
-  ctx.font = `900 ${Math.max(11, cell * 0.32)}px ${SANS}`;
-  const lw = ctx.measureText(exitLabel).width + 16;
-  rr(ctx, cx - lw / 2, cy - cell * 1.12, lw, Math.max(18, cell * 0.44), 9);
-  ctx.fillStyle = open ? 'rgba(92,67,21,0.95)' : 'rgba(10,28,38,0.92)'; ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.6; ctx.stroke();
-  text(ctx, exitLabel, cx, cy - cell * 1.12 + Math.max(18, cell * 0.44) / 2 + 1,
-    { font: `900 ${Math.max(11, cell * 0.32)}px ${SANS}`, color: '#ffe9a3', align: 'center' });
+  pill(ctx, cx, cy - cell * 1.18, open ? '✦ EXIT OPEN ✦' : '★ EXIT ★',
+    { font: `900 ${Math.max(16, cell * 0.40)}px ${SANS}`,
+      bg: open ? '#8a5a12' : 'rgba(51,32,77,0.96)', fg: '#ffe9a3', edge: C.gold });
 }
 
 function drawBrazier(ctx, world, b, X, Y, cell) {
-  const cx = X(b.x + 0.5), cy = Y(b.y + 0.62);
+  const cx = X(b.x + 0.5), cy = Y(b.y + 0.66);
   ctx.save();
-  ctx.fillStyle = '#4c5a55';
+  ctx.fillStyle = '#6b5a7a';
+  ctx.strokeStyle = '#3d2c50'; ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(cx - cell * 0.30, cy); ctx.lineTo(cx + cell * 0.30, cy);
-  ctx.lineTo(cx + cell * 0.17, cy + cell * 0.24); ctx.lineTo(cx - cell * 0.17, cy + cell * 0.24);
-  ctx.closePath(); ctx.fill();
-  ctx.fillRect(cx - cell * 0.05, cy + cell * 0.24, cell * 0.10, cell * 0.14);
+  ctx.moveTo(cx - cell * 0.40, cy); ctx.lineTo(cx + cell * 0.40, cy);
+  ctx.lineTo(cx + cell * 0.22, cy + cell * 0.30); ctx.lineTo(cx - cell * 0.22, cy + cell * 0.30);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillRect(cx - cell * 0.07, cy + cell * 0.30, cell * 0.14, cell * 0.18);
   ctx.restore();
-  if (b.lit) drawFlame(ctx, cx, cy + cell * 0.04, cell * 0.34, world.time * 1.4 + b.x, '#ff8a3d');
+  if (b.lit) drawFlame(ctx, cx, cy + cell * 0.06, cell * 0.46, world.time * 1.4 + b.x, '#fb8500');
   else {
-    ctx.fillStyle = '#2c2c30';
-    ctx.beginPath(); ctx.ellipse(cx, cy, cell * 0.24, cell * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3a3348';
+    ctx.beginPath(); ctx.ellipse(cx, cy, cell * 0.32, cell * 0.12, 0, 0, Math.PI * 2); ctx.fill();
   }
 }
 
 function drawFlame(ctx, cx, cy, size, t, color) {
-  glowDot(ctx, cx, cy - size * 0.4, size * 2.1, color, 0.5);
-  for (const [scale, col] of [[1, color], [0.62, '#ffc94d'], [0.34, '#fff3c4']]) {
+  glowDot(ctx, cx, cy - size * 0.4, size * 2.2, color, 0.5);
+  for (const [scale, col] of [[1, color], [0.62, '#ffb703'], [0.34, '#fff3c4']]) {
     const sway = Math.sin(t * 7 + scale * 4) * size * 0.10;
     ctx.save(); ctx.fillStyle = col;
     ctx.beginPath();
@@ -402,253 +529,357 @@ function drawFlame(ctx, cx, cy, size, t, color) {
   }
 }
 
+// A sun-seed: a little sun with rays and a light column.
 function drawSeed(ctx, world, s, X, Y, cell) {
   const cx = X(s.x + 0.5), cy = Y(s.y + 0.5) + Math.sin(world.time * 2.6 + s.x) * cell * 0.06;
-  glowDot(ctx, cx, cy, cell * 1.15, '#ffc94d', 0.75);
+  const beam = ctx.createLinearGradient(0, cy - cell * 1.8, 0, cy);
+  beam.addColorStop(0, 'rgba(255,183,3,0)'); beam.addColorStop(1, 'rgba(255,183,3,0.35)');
+  ctx.fillStyle = beam;
+  ctx.fillRect(cx - cell * 0.20, cy - cell * 1.8, cell * 0.40, cell * 1.8);
+  glowDot(ctx, cx, cy, cell * 1.35, '#ffb703', 0.8);
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,201,77,0.7)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, cell * (0.34 + 0.05 * Math.sin(world.time * 3.4)), 0, Math.PI * 2); ctx.stroke();
-  const g = ctx.createLinearGradient(cx, cy - cell * 0.3, cx, cy + cell * 0.3);
+  ctx.strokeStyle = '#fb8500'; ctx.lineWidth = Math.max(3, cell * 0.09); ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const a = world.time * 0.9 + (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * cell * 0.40, cy + Math.sin(a) * cell * 0.40);
+    ctx.lineTo(cx + Math.cos(a) * cell * 0.58, cy + Math.sin(a) * cell * 0.58);
+    ctx.stroke();
+  }
+  const g = ctx.createRadialGradient(cx - cell * 0.1, cy - cell * 0.12, cell * 0.05, cx, cy, cell * 0.38);
   g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#f59e0b');
   ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - cell * 0.32);
-  ctx.quadraticCurveTo(cx + cell * 0.26, cy + cell * 0.05, cx, cy + cell * 0.30);
-  ctx.quadraticCurveTo(cx - cell * 0.26, cy + cell * 0.05, cx, cy - cell * 0.32);
-  ctx.fill();
-  ctx.strokeStyle = '#57b877'; ctx.lineWidth = Math.max(2, cell * 0.06); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(cx, cy - cell * 0.30); ctx.quadraticCurveTo(cx + cell * 0.16, cy - cell * 0.46, cx + cell * 0.30, cy - cell * 0.44); ctx.stroke();
+  ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(cx, cy, cell * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#7c2d12';
+  for (const sd of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(cx + sd * cell * 0.13, cy - cell * 0.04, cell * 0.045, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = Math.max(2, cell * 0.05);
+  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.06, cell * 0.14, 0.2, Math.PI - 0.2); ctx.stroke();
   ctx.restore();
 }
 
 function drawCrystal(ctx, world, f, X, Y, cell) {
   const cx = X(f.x + 0.5), cy = Y(f.y + 0.5) + Math.sin(world.time * 3 + f.y) * cell * 0.06;
-  glowDot(ctx, cx, cy, cell * 0.9, '#7fd4ff', 0.5);
-  ctx.save(); ctx.fillStyle = '#aee6ff';
+  glowDot(ctx, cx, cy, cell * 1.1, '#219ebc', 0.55);
+  ctx.save();
+  ctx.strokeStyle = '#075985'; ctx.lineWidth = 2;
+  ctx.fillStyle = '#aee6ff';
   ctx.beginPath();
-  ctx.moveTo(cx, cy - cell * 0.34); ctx.lineTo(cx + cell * 0.20, cy);
-  ctx.lineTo(cx, cy + cell * 0.34); ctx.lineTo(cx - cell * 0.20, cy);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#3d9bd6';
-  ctx.beginPath(); ctx.moveTo(cx, cy - cell * 0.34); ctx.lineTo(cx + cell * 0.20, cy); ctx.lineTo(cx, cy); ctx.closePath(); ctx.fill();
+  ctx.moveTo(cx, cy - cell * 0.48); ctx.lineTo(cx + cell * 0.30, cy);
+  ctx.lineTo(cx, cy + cell * 0.48); ctx.lineTo(cx - cell * 0.30, cy);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#219ebc';
+  ctx.beginPath(); ctx.moveTo(cx, cy - cell * 0.48); ctx.lineTo(cx + cell * 0.30, cy); ctx.lineTo(cx, cy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(cx - cell * 0.08, cy - cell * 0.16, cell * 0.06, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
+// The keeper, oversized: coral cloak, cream hood trim, big lantern.
 function drawKeeper(ctx, world, X, Y, cell0) {
-  const cell = cell0 * 1.30;
+  const cell = cell0 * 1.72;
   const p = world.player, t = world.time;
   const cx = X(p.x), cy = Y(p.y);
   const bob = p.moving ? Math.abs(Math.sin(p.bob)) * cell * 0.07 : Math.sin(t * 2.2) * cell * 0.02;
   if (p.invuln > 0 && Math.floor(t * 10) % 2 === 0) ctx.globalAlpha = 0.45;
-  // Shadow and ground ring: the keeper is always findable.
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.34, cell * 0.30, cell * 0.11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(46,196,182,0.85)'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.34, cell * 0.36, cell * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
-  glowDot(ctx, cx, cy - cell * 0.1, cell * 1.5, '#ffbe55', 0.5);
-  // Cloak.
+  ctx.fillStyle = 'rgba(43,29,63,0.35)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.36, cell * 0.34, cell * 0.12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#e4572e'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.36, cell * 0.42, cell * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
+  glowDot(ctx, cx, cy - cell * 0.1, cell * 1.5, '#ffb703', 0.45);
   const sway = p.moving ? Math.sin(p.bob) * cell * 0.05 : 0;
-  const cloak = ctx.createLinearGradient(cx, cy - cell * 0.55, cx, cy + cell * 0.36);
-  cloak.addColorStop(0, '#4fe3cd'); cloak.addColorStop(1, '#178a7c');
+  const cloak = ctx.createLinearGradient(cx, cy - cell * 0.58, cx, cy + cell * 0.38);
+  cloak.addColorStop(0, '#ff8c42'); cloak.addColorStop(1, '#d9481c');
   ctx.fillStyle = cloak;
+  ctx.strokeStyle = '#8a2a0e'; ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(cx, cy - cell * 0.58 - bob);
-  ctx.quadraticCurveTo(cx + cell * 0.34, cy - cell * 0.18 - bob, cx + cell * 0.30 + sway, cy + cell * 0.34);
-  ctx.quadraticCurveTo(cx, cy + cell * 0.24, cx - cell * 0.30 + sway, cy + cell * 0.34);
-  ctx.quadraticCurveTo(cx - cell * 0.34, cy - cell * 0.18 - bob, cx, cy - cell * 0.58 - bob);
-  ctx.fill();
-  // Hood and face.
-  ctx.fillStyle = '#0f5f56';
-  ctx.beginPath(); ctx.arc(cx, cy - cell * 0.34 - bob, cell * 0.235, 0, Math.PI * 2); ctx.fill();
+  ctx.moveTo(cx, cy - cell * 0.60 - bob);
+  ctx.quadraticCurveTo(cx + cell * 0.38, cy - cell * 0.18 - bob, cx + cell * 0.34 + sway, cy + cell * 0.36);
+  ctx.quadraticCurveTo(cx, cy + cell * 0.26, cx - cell * 0.34 + sway, cy + cell * 0.36);
+  ctx.quadraticCurveTo(cx - cell * 0.38, cy - cell * 0.18 - bob, cx, cy - cell * 0.60 - bob);
+  ctx.fill(); ctx.stroke();
+  // Hood with cream trim and face.
+  ctx.fillStyle = '#b23a12';
+  ctx.beginPath(); ctx.arc(cx, cy - cell * 0.36 - bob, cell * 0.27, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = cell * 0.07;
+  ctx.beginPath(); ctx.arc(cx, cy - cell * 0.36 - bob, cell * 0.24, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#ffd9b3';
-  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.045, cy - cell * 0.32 - bob, cell * 0.165, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05, cy - cell * 0.34 - bob, cell * 0.19, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#263238';
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.045 + s * cell * 0.07, cy - cell * 0.34 - bob, Math.max(1.4, cell * 0.028), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05 + s * cell * 0.08, cy - cell * 0.36 - bob, Math.max(1.8, cell * 0.035), 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = '#b06a3b'; ctx.lineWidth = Math.max(1.4, cell * 0.035); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.045, cy - cell * 0.27 - bob, cell * 0.07, 0.25, Math.PI - 0.25); ctx.stroke();
-  // Scarf.
-  ctx.strokeStyle = '#ffc94d'; ctx.lineWidth = cell * 0.11;
+  ctx.fillStyle = 'rgba(255,92,138,0.65)';
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05 + s * cell * 0.14, cy - cell * 0.27 - bob, cell * 0.05, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = '#8a4a1e'; ctx.lineWidth = Math.max(1.8, cell * 0.04); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05, cy - cell * 0.28 - bob, cell * 0.08, 0.25, Math.PI - 0.25); ctx.stroke();
+  // Teal scarf streaming behind.
+  ctx.strokeStyle = '#2ec4b6'; ctx.lineWidth = cell * 0.13;
   ctx.beginPath();
-  ctx.moveTo(cx - cell * 0.16, cy - cell * 0.14 - bob);
-  ctx.quadraticCurveTo(cx - p.facing * cell * 0.42, cy - cell * 0.05 - bob + sway, cx - p.facing * cell * 0.52, cy + cell * 0.14 + sway * 1.6);
+  ctx.moveTo(cx - cell * 0.18, cy - cell * 0.14 - bob);
+  ctx.quadraticCurveTo(cx - p.facing * cell * 0.48, cy - cell * 0.04 - bob + sway, cx - p.facing * cell * 0.60, cy + cell * 0.16 + sway * 1.6);
   ctx.stroke();
-  // Lantern in the leading hand.
-  const lx = cx + p.facing * cell * 0.42, ly = cy - cell * 0.02 - bob + Math.sin(t * 3.2) * cell * 0.03;
-  glowDot(ctx, lx, ly, cell * 0.85, '#ffc94d', 0.75);
-  ctx.strokeStyle = '#5c4315'; ctx.lineWidth = Math.max(2, cell * 0.055);
-  ctx.beginPath(); ctx.moveTo(cx + p.facing * cell * 0.20, cy - cell * 0.16 - bob); ctx.lineTo(lx, ly - cell * 0.20); ctx.stroke();
-  ctx.fillStyle = '#3a2c10';
-  rr(ctx, lx - cell * 0.13, ly - cell * 0.20, cell * 0.26, cell * 0.36, cell * 0.06); ctx.fill();
+  // Big lantern in the leading hand.
+  const lx = cx + p.facing * cell * 0.48, ly = cy - cell * 0.02 - bob + Math.sin(t * 3.2) * cell * 0.03;
+  glowDot(ctx, lx, ly, cell * 1.0, '#ffb703', 0.8);
+  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2.4, cell * 0.06);
+  ctx.beginPath(); ctx.moveTo(cx + p.facing * cell * 0.22, cy - cell * 0.18 - bob); ctx.lineTo(lx, ly - cell * 0.24); ctx.stroke();
+  ctx.fillStyle = '#4a2f04';
+  rr(ctx, lx - cell * 0.16, ly - cell * 0.24, cell * 0.32, cell * 0.44, cell * 0.07); ctx.fill();
   ctx.fillStyle = '#ffe9a3';
-  rr(ctx, lx - cell * 0.085, ly - cell * 0.13, cell * 0.17, cell * 0.22, cell * 0.04); ctx.fill();
-  drawFlame(ctx, lx, ly + cell * 0.07, cell * 0.13, t * 1.7, '#ff8a3d');
+  rr(ctx, lx - cell * 0.105, ly - cell * 0.16, cell * 0.21, cell * 0.28, cell * 0.05); ctx.fill();
+  drawFlame(ctx, lx, ly + cell * 0.09, cell * 0.16, t * 1.7, '#fb8500');
   ctx.globalAlpha = 1;
 }
 
-function drawWraith(ctx, world, w, X, Y, cell) {
+// The wraith, oversized: violet sheet, huge eyes, claws and teeth.
+function drawWraith(ctx, world, w, X, Y, cell0) {
+  const cell = cell0 * 1.58;
   const cx = X(w.x), cy = Y(w.y) + Math.sin(w.wobble) * cell * 0.06;
-  glowDot(ctx, cx, cy, cell * 1.05, '#9a7bff', w.hunting ? 0.55 : 0.34);
-  const body = ctx.createLinearGradient(cx, cy - cell * 0.5, cx, cy + cell * 0.5);
-  body.addColorStop(0, 'rgba(196,181,253,0.96)');
-  body.addColorStop(1, 'rgba(109,40,217,0.55)');
+  glowDot(ctx, cx, cy, cell * 1.15, '#9d4edd', w.hunting ? 0.65 : 0.42);
+  ctx.fillStyle = 'rgba(43,29,63,0.30)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.46, cell * 0.34, cell * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+  const body = ctx.createLinearGradient(cx, cy - cell * 0.55, cx, cy + cell * 0.5);
+  body.addColorStop(0, '#c77dff');
+  body.addColorStop(1, 'rgba(90,24,154,0.82)');
   ctx.fillStyle = body;
+  ctx.strokeStyle = '#3c096c'; ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(cx - cell * 0.32, cy + cell * 0.42);
-  ctx.quadraticCurveTo(cx - cell * 0.40, cy - cell * 0.30, cx, cy - cell * 0.52);
-  ctx.quadraticCurveTo(cx + cell * 0.40, cy - cell * 0.30, cx + cell * 0.32, cy + cell * 0.42);
+  ctx.moveTo(cx - cell * 0.36, cy + cell * 0.44);
+  ctx.quadraticCurveTo(cx - cell * 0.46, cy - cell * 0.34, cx, cy - cell * 0.58);
+  ctx.quadraticCurveTo(cx + cell * 0.46, cy - cell * 0.34, cx + cell * 0.36, cy + cell * 0.44);
   for (let i = 0; i < 4; i++) {
-    const fx = cx + cell * 0.32 - (i + 0.5) * cell * 0.16;
-    ctx.quadraticCurveTo(fx, cy + cell * (0.42 + (i % 2 ? 0.16 : -0.02) + Math.sin(w.wobble * 2 + i) * 0.05), fx - cell * 0.08, cy + cell * 0.42);
+    const fx = cx + cell * 0.36 - (i + 0.5) * cell * 0.18;
+    ctx.quadraticCurveTo(fx, cy + cell * (0.44 + (i % 2 ? 0.18 : -0.02) + Math.sin(w.wobble * 2 + i) * 0.05), fx - cell * 0.09, cy + cell * 0.44);
   }
-  ctx.closePath(); ctx.fill();
-  // Eyes: red when hunting, pale when drifting, spirals when stunned.
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Claws reaching for the keeper.
+  ctx.strokeStyle = '#e0aaff'; ctx.lineWidth = Math.max(2.6, cell * 0.07); ctx.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * cell * 0.34, cy + cell * (0.02 + i * 0.10));
+      ctx.quadraticCurveTo(cx + s * cell * 0.56, cy + cell * (0.06 + i * 0.12),
+        cx + s * cell * 0.62, cy + cell * (0.20 + i * 0.12));
+      ctx.stroke();
+    }
+  }
   if (w.stun > 0) {
-    text(ctx, '✦ ✦', cx, cy - cell * 0.16, { font: `900 ${cell * 0.34}px ${SANS}`, color: '#7fd4ff', align: 'center' });
-    text(ctx, 'STUNNED', cx, cy - cell * 0.66, { font: `800 ${Math.max(9, cell * 0.26)}px ${SANS}`, color: '#aee6ff', align: 'center' });
+    // Spiral-dizzy eyes and a label pill that survives shrinking.
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(cx + s * cell * 0.16, cy - cell * 0.18, cell * 0.13, 0, Math.PI * 2); ctx.fill();
+      text(ctx, '✦', cx + s * cell * 0.16, cy - cell * 0.17,
+        { font: `900 ${cell * 0.30}px ${SANS}`, color: '#219ebc', align: 'center' });
+    }
+    pill(ctx, cx, cy - cell * 0.82, '💫 STUNNED',
+      { font: `900 ${Math.max(14, cell * 0.30)}px ${SANS}`, bg: 'rgba(7,89,133,0.96)', fg: '#d8f4ff', edge: '#7fd4ff' });
   } else {
     for (const s of [-1, 1]) {
-      glowDot(ctx, cx + s * cell * 0.14, cy - cell * 0.16, cell * 0.16, w.hunting ? '#ff4757' : '#e9e4ff', 0.9);
-      ctx.fillStyle = w.hunting ? '#ff2233' : '#2a1a4a';
-      ctx.beginPath(); ctx.arc(cx + s * cell * 0.14, cy - cell * 0.16, cell * 0.062, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(cx + s * cell * 0.16, cy - cell * 0.18, cell * 0.115, cell * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = w.hunting ? '#e63946' : '#2a1a4a';
+      ctx.beginPath(); ctx.arc(cx + s * cell * 0.16, cy - cell * 0.16, cell * 0.062, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(cx + s * cell * 0.16 + cell * 0.025, cy - cell * 0.19, cell * 0.022, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(42,26,74,0.8)'; ctx.lineWidth = Math.max(1.6, cell * 0.045); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(cx, cy + cell * 0.10, cell * 0.10, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    // Angry brows when hunting.
+    if (w.hunting) {
+      ctx.strokeStyle = '#3c096c'; ctx.lineWidth = Math.max(2.6, cell * 0.06);
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + s * cell * 0.28, cy - cell * 0.38);
+        ctx.lineTo(cx + s * cell * 0.06, cy - cell * 0.30);
+        ctx.stroke();
+      }
+    }
+    // Tooth grin.
+    ctx.fillStyle = '#2a0a44';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + cell * 0.10, cell * 0.17, cell * 0.12, 0, 0, Math.PI);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) {
+      const tx = cx - cell * 0.13 + i * cell * 0.085;
+      ctx.beginPath();
+      ctx.moveTo(tx, cy + cell * 0.10); ctx.lineTo(tx + cell * 0.04, cy + cell * 0.20); ctx.lineTo(tx + cell * 0.08, cy + cell * 0.10);
+      ctx.closePath(); ctx.fill();
+    }
   }
   if (w.hunting && w.stun <= 0) {
-    text(ctx, '!', cx, cy - cell * 0.78, { font: `900 ${cell * 0.5}px ${SANS}`, color: '#ff6b81', align: 'center' });
+    pill(ctx, cx, cy - cell * 0.84, '!',
+      { font: `900 ${Math.max(18, cell * 0.42)}px ${SANS}`, bg: '#e63946', fg: '#fff', edge: '#ffd6da' });
   }
 }
 
 // ------------------------------------------------------------------ HUD ----
 function drawHud(ctx, world) {
-  rr(ctx, 12, 10, VIEW.w - 24, 48, 14);
-  ctx.fillStyle = 'rgba(10,28,38,0.94)'; ctx.fill();
-  ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 1.6; ctx.stroke();
+  rr(ctx, 12, 8, VIEW.w - 24, 56, 16);
+  ctx.fillStyle = 'rgba(51,32,77,0.96)'; ctx.fill();
+  ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 2; ctx.stroke();
 
-  text(ctx, '🌿 EMBERROOT', 30, 27, { font: `900 19px ${SERIF}`, color: '#ffe9a3' });
-  text(ctx, `Level ${world.levelIndex + 1}/${LEVELS.length} · ${world.level.name}`, 30, 47, { font: `600 12.5px ${SANS}`, color: C.dim });
+  text(ctx, '🌿 EMBERROOT', 30, 28, { font: `900 22px ${SERIF}`, color: '#ffe9a3' });
+  text(ctx, `Level ${world.levelIndex + 1}/${LEVELS.length} · ${world.level.name} · ${world.maze.gates.length} turning gates`,
+    30, 51, { font: `700 13.5px ${SANS}`, color: C.dim });
 
   // Timer, centre stage: the run is timed and counted.
   const overPar = world.elapsed > world.level.par;
-  text(ctx, fmtTime(world.elapsed), VIEW.w / 2 - 8, 29, { font: `900 30px ${SANS}`, color: overPar ? '#ffb3c6' : '#fff', align: 'center' });
-  text(ctx, `par ${fmtTime(world.level.par)} · ${world.steps} steps · map ${world.exploredPct}%`, VIEW.w / 2 - 8, 49,
-    { font: `600 12px ${SANS}`, color: C.dim, align: 'center' });
+  text(ctx, `⏱ ${fmtTime(world.elapsed)}`, VIEW.w / 2 - 10, 30,
+    { font: `900 34px ${SANS}`, color: overPar ? '#ffb3c6' : '#fff', align: 'center' });
+  text(ctx, `par ${fmtTime(world.level.par)} · ${world.steps} steps · map ${world.exploredPct}%`,
+    VIEW.w / 2 - 10, 53, { font: `700 13px ${SANS}`, color: C.dim, align: 'center' });
 
-  // Hearts, seeds, tools on the right.
-  let x = VIEW.w - 30;
+  // Hearts, seeds, tools on the right — big chips.
+  let x = VIEW.w - 28;
   const chip = (label, color) => {
-    ctx.font = `800 15px ${SANS}`;
-    const w = ctx.measureText(label).width + 22;
+    ctx.font = `900 18px ${SANS}`;
+    const w = ctx.measureText(label).width + 26;
     x -= w;
-    rr(ctx, x, 19, w, 30, 15);
-    ctx.fillStyle = 'rgba(22,48,62,0.95)'; ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.stroke();
-    text(ctx, label, x + w / 2, 34.5, { font: `800 15px ${SANS}`, color: '#fff', align: 'center' });
-    x -= 8;
+    rr(ctx, x, 18, w, 36, 18);
+    ctx.fillStyle = 'rgba(74,44,110,0.97)'; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, label, x + w / 2, 37, { font: `900 18px ${SANS}`, color: '#fff', align: 'center' });
+    x -= 9;
   };
-  chip(`💎 ${world.flares}`, C.flare);
+  chip(`💎 ${world.flares}`, '#7fd4ff');
   chip(`🔥 ${world.embers}`, C.ember);
-  chip(`🌰 ${world.seedsHeld}/${world.level.seeds}`, C.gold);
-  chip(`${'❤️'.repeat(Math.max(0, world.hearts))}${'🖤'.repeat(Math.max(0, TUNING.hearts - world.hearts))}`, '#e0527a');
+  chip(`🌞 ${world.seedsHeld}/${world.level.seeds}`, C.gold);
+  chip(`${'❤️'.repeat(Math.max(0, world.hearts))}${'🖤'.repeat(Math.max(0, TUNING.hearts - world.hearts))}`, '#ff5c8a');
 }
 
+// Side panel, slimmed and enlarged: map, objective with progress, big tools,
+// the dash trail, and the cost of being caught. No small-print legend.
 function drawPanel(ctx, world, input) {
   const { x, y, w, h } = PANEL;
-  rr(ctx, x, y, w, h, 16);
-  ctx.fillStyle = 'rgba(10,28,38,0.94)'; ctx.fill();
-  ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 1.6; ctx.stroke();
-  const px = x + 18, pw = w - 36;
-  let cy = y + 26;
+  rr(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(51,32,77,0.96)'; ctx.fill();
+  ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+  const px = x + 16, pw = w - 32;
+  let cy = y + 28;
 
-  text(ctx, '🗺  MAP — fills as you explore', px, cy, { font: `800 14.5px ${SANS}`, color: '#ffe9a3' });
-  text(ctx, `${world.exploredPct}%`, x + w - 18, cy, { font: `900 16px ${SANS}`, color: C.gold, align: 'right' });
-  cy += 14;
+  text(ctx, 'MAP — fills as you explore', px, cy, { font: `900 15px ${SANS}`, color: '#ffe9a3' });
+  text(ctx, `${world.exploredPct}%`, x + w - 16, cy, { font: `900 22px ${SANS}`, color: C.gold, align: 'right' });
+  cy += 16;
   cy = drawMinimap(ctx, world, px, cy, pw) + 16;
 
-  // Objective checklist.
-  text(ctx, 'OBJECTIVE', px, cy, { font: `800 12px ${SANS}`, color: C.dim });
-  cy += 20;
-  const rows = [
-    [`Gather sun-seeds  ${world.seedsHeld}/${world.level.seeds}`, world.portalOpen],
-    [world.portalOpen ? 'Reach the EXIT portal — it is open!' : 'Reach the EXIT portal', false],
-    [world.elapsed <= world.level.par ? `Beat par ${fmtTime(world.level.par)} — on pace` : `Par ${fmtTime(world.level.par)} has passed`, false],
-  ];
-  for (const [label, done] of rows) {
-    text(ctx, done ? '✅' : '⬜', px, cy, { font: '14px ' + SANS });
-    text(ctx, label, px + 26, cy, { font: `600 14px ${SANS}`, color: done ? '#8fe3b0' : C.ink });
-    cy += 23;
+  // Objective with a seed progress bar — progress you can see filling.
+  text(ctx, 'OBJECTIVE', px, cy, { font: `900 13px ${SANS}`, color: C.dim });
+  cy += 24;
+  text(ctx, world.portalOpen ? '✅' : '🌞', px, cy, { font: '19px ' + SANS });
+  text(ctx, `Sun-seeds  ${world.seedsHeld}/${world.level.seeds}`, px + 30, cy,
+    { font: `800 17px ${SANS}`, color: world.portalOpen ? '#8fe3b0' : '#fff' });
+  cy += 16;
+  rr(ctx, px + 30, cy, pw - 30, 12, 6); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  if (world.seedsHeld > 0) {
+    rr(ctx, px + 30, cy, (pw - 30) * (world.seedsHeld / world.level.seeds), 12, 6);
+    ctx.fillStyle = C.gold; ctx.fill();
   }
-  cy += 8;
+  cy += 27;
+  text(ctx, world.portalOpen ? '✅' : '★', px, cy, { font: '19px ' + SANS, color: C.gold });
+  text(ctx, world.portalOpen ? 'EXIT OPEN — run for it!' : 'Reach the EXIT portal', px + 30, cy,
+    { font: `800 17px ${SANS}`, color: world.portalOpen ? '#8fe3b0' : '#fff' });
+  cy += 27;
+  text(ctx, '⏱', px, cy, { font: '17px ' + SANS });
+  text(ctx, world.elapsed <= world.level.par
+    ? `Beat par ${fmtTime(world.level.par)} — on pace`
+    : `Par ${fmtTime(world.level.par)} has passed`, px + 30, cy,
+    { font: `800 16px ${SANS}`, color: world.elapsed <= world.level.par ? '#fff' : '#ffb3c6' });
+  cy += 32;
 
-  // Tool buttons: mouse-playable, with counts and keys.
-  text(ctx, 'TOOLS', px, cy, { font: `800 12px ${SANS}`, color: C.dim });
+  // Tool buttons: mouse-playable, big counts and keys.
+  text(ctx, 'TOOLS', px, cy, { font: `900 13px ${SANS}`, color: C.dim });
   cy += 14;
   const near = world.nearestVine();
   cy = toolButton(ctx, world, input, px, cy, pw, 'burn',
     `🔥 Burn thorn vine  ×${world.embers}`, 'E',
-    near ? 'a vine is in reach!' : 'stand beside a vine', world.embers > 0 && !!near) + 8;
+    near ? 'a vine is in reach — burn it!' : 'opens a shortcut', world.embers > 0 && !!near) + 8;
   cy = toolButton(ctx, world, input, px, cy, pw, 'flare',
     `💎 Flare burst  ×${world.flares}`, 'F / click',
-    'reveal map · stun wraiths', false) + 14;
+    'stun wraiths · leaves point to EXIT', false) + 15;
 
-  // Dash stamina.
-  text(ctx, 'DASH  (Shift / Space)', px, cy, { font: `800 12px ${SANS}`, color: C.dim });
+  // Ember dash: the fire trail is the point, say so big.
+  text(ctx, '🔥 EMBER DASH — fire trail stuns 👻', px, cy,
+    { font: `900 13.5px ${SANS}`, color: '#ffc59e' });
   cy += 12;
-  rr(ctx, px, cy, pw, 10, 5); ctx.fillStyle = '#16303e'; ctx.fill();
-  rr(ctx, px, cy, pw * world.player.stamina, 10, 5); ctx.fillStyle = C.keeper; ctx.fill();
-  cy += 28;
+  rr(ctx, px, cy, pw, 14, 7); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  rr(ctx, px, cy, pw * world.player.stamina, 14, 7);
+  const dg = ctx.createLinearGradient(px, 0, px + pw, 0);
+  dg.addColorStop(0, '#fb8500'); dg.addColorStop(1, '#ffb703');
+  ctx.fillStyle = dg; ctx.fill();
+  cy += 34;
 
-  // Legend: every symbol on the maze, named once.
-  text(ctx, 'LEGEND', px, cy, { font: `800 12px ${SANS}`, color: C.dim });
-  cy += 20;
-  const legend = [
-    ['⚙', C.brassHi, 'turning gate — pink = turning now'],
-    ['❦', C.thornHi, 'thorn vine — burn with an ember'],
-    ['☾', C.wraith, 'wraith — caught = +8s, −1 heart'],
-    ['♨', C.ember, 'brazier — checkpoint'],
-    ['☀', C.gold, 'sun-seed — opens the portal'],
-  ];
-  for (const [icon, color, label] of legend) {
-    text(ctx, icon, px + 2, cy, { font: '900 15px ' + SANS, color });
-    text(ctx, label, px + 28, cy, { font: `600 13px ${SANS}`, color: C.ink });
-    cy += 21;
-  }
-  cy += 8;
-  text(ctx, 'WASD / arrows move · P pause · R restart · M mute', px, cy, { font: `600 11.5px ${SANS}`, color: C.dim });
+  // The cost of a wrong turn, in letters nobody can miss.
+  rr(ctx, px, cy, pw, 52, 14);
+  ctx.fillStyle = 'rgba(90,24,154,0.55)'; ctx.fill();
+  ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, '👻 Caught by a wraith:', px + 14, cy + 17, { font: `800 15px ${SANS}`, color: '#e0aaff' });
+  text(ctx, '−1 ❤️   +8 seconds', px + 14, cy + 39, { font: `900 20px ${SANS}`, color: '#fff' });
+  cy += 66;
+
+  // One row of big icons instead of a legend paragraph.
+  const icons = [['⚙', 'gate turns'], ['🔥', 'burn vine'], ['🌞', 'sun-seed'], ['★', 'EXIT']];
+  const iw = pw / icons.length;
+  icons.forEach(([icon, label], i) => {
+    const ix = px + iw * i + iw / 2;
+    text(ctx, icon, ix, cy + 10, { font: '24px ' + SANS, color: C.brassHi, align: 'center' });
+    text(ctx, label, ix, cy + 34, { font: `700 11.5px ${SANS}`, color: C.dim, align: 'center' });
+  });
+  cy += 52;
+  text(ctx, 'WASD move · P pause · R restart · M mute', px + pw / 2, cy,
+    { font: `700 12px ${SANS}`, color: C.dim, align: 'center' });
 }
 
 function toolButton(ctx, world, input, x, y, w, id, label, key, hint, hot) {
-  const h = 46;
+  const h = 50;
   const hover = input && input.mouse.x >= x && input.mouse.x <= x + w && input.mouse.y >= y && input.mouse.y <= y + h;
-  rr(ctx, x, y, w, h, 12);
-  ctx.fillStyle = hot ? 'rgba(92,67,21,0.95)' : hover ? '#1a3a4c' : '#122c3a';
+  rr(ctx, x, y, w, h, 14);
+  ctx.fillStyle = hot ? '#8a5a12' : hover ? '#5b3a86' : '#452a68';
   ctx.fill();
-  ctx.strokeStyle = hot ? C.gold : C.panelEdge; ctx.lineWidth = hot ? 2.2 : 1.4; ctx.stroke();
-  text(ctx, label, x + 14, y + 16, { font: `800 15px ${SANS}`, color: '#fff' });
-  text(ctx, hint, x + 14, y + 34, { font: `600 11.5px ${SANS}`, color: hot ? '#ffe9a3' : C.dim });
-  rr(ctx, x + w - 74, y + 9, 62, 28, 8);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
-  text(ctx, key, x + w - 43, y + 23.5, { font: `800 12px ${SANS}`, color: '#ffe9a3', align: 'center' });
+  ctx.strokeStyle = hot ? C.gold : C.panelEdge; ctx.lineWidth = hot ? 2.6 : 1.8; ctx.stroke();
+  text(ctx, label, x + 14, y + 17, { font: `900 17px ${SANS}`, color: '#fff' });
+  text(ctx, hint, x + 14, y + 37, { font: `700 13px ${SANS}`, color: hot ? '#ffe9a3' : C.dim });
+  rr(ctx, x + w - 82, y + 9, 70, 32, 9);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  text(ctx, key, x + w - 47, y + 25.5, { font: `900 13px ${SANS}`, color: '#ffe9a3', align: 'center' });
   world.buttons.push({ id, x, y, w, h });
   return y + h;
 }
 
+// High-contrast minimap: cream parchment, gold explored, thick green walls,
+// oversized player / exit / wraith markers.
 function drawMinimap(ctx, world, x, y, w) {
   const m = world.maze;
-  const cell = Math.min(w / m.cols, 236 / m.rows);
+  const cell = Math.min(w / m.cols, 172 / m.rows);
   const mw = cell * m.cols, mh = cell * m.rows;
   const ox = x + (w - mw) / 2;
-  rr(ctx, ox - 6, y - 6, mw + 12, mh + 12, 10);
+  rr(ctx, ox - 7, y - 7, mw + 14, mh + 14, 12);
   ctx.fillStyle = C.parchment; ctx.fill();
-  ctx.strokeStyle = '#2c4a3a'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.strokeStyle = C.brass; ctx.lineWidth = 2.4; ctx.stroke();
   for (let cy = 0; cy < m.rows; cy++) for (let cx = 0; cx < m.cols; cx++) {
-    if (!world.explored[cy][cx]) continue;
-    ctx.fillStyle = (cx + cy) % 2 ? '#7a5c33' : '#8a6a3c';
+    ctx.fillStyle = world.explored[cy][cx]
+      ? ((cx + cy) % 2 ? '#f2d492' : '#f7ead0')
+      : '#a79fc4';
     ctx.fillRect(ox + cx * cell, y + cy * cell, cell, cell);
   }
-  ctx.strokeStyle = '#1d4d33'; ctx.lineWidth = Math.max(1.4, cell * 0.22); ctx.lineCap = 'round';
+  // Golden footprint route on the map too.
+  if (world.visitedPath && world.visitedPath.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251,133,0,0.85)';
+    ctx.lineWidth = Math.max(2.4, cell * 0.34);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    world.visitedPath.forEach((c, i) => {
+      const px = ox + (c.x + 0.5) * cell, py = y + (c.y + 0.5) * cell;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#14532d'; ctx.lineWidth = Math.max(2, cell * 0.34); ctx.lineCap = 'round';
   for (let cy = 0; cy < m.rows; cy++) for (let cx = 0; cx < m.cols; cx++) {
     if (!world.explored[cy][cx]) continue;
     const c = m.cells[cy][cx];
@@ -658,53 +889,70 @@ function drawMinimap(ctx, world, x, y, w) {
     if (cx === m.cols - 1 && c.e) seg(cx + 1, cy, cx + 1, cy + 1);
     if (cy === m.rows - 1 && c.s) seg(cx, cy + 1, cx + 1, cy + 1);
   }
-  // Gates and vines the keeper has seen.
   for (const g of m.gates) {
     const { x: gx, y: gy } = parseEdge(g.edge);
     if (!world.explored[gy][gx]) continue;
     const e = edgeEnds(g, (v) => ox + v * cell, (v) => y + v * cell);
-    ctx.strokeStyle = g.open ? 'rgba(242,201,107,0.5)' : C.brassHi;
-    ctx.lineWidth = Math.max(2, cell * 0.3);
+    ctx.strokeStyle = g.open ? 'rgba(185,126,30,0.55)' : '#b45309';
+    ctx.lineWidth = Math.max(3, cell * 0.42);
+    ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke();
+  }
+  for (const v of m.vines) {
+    if (v.burned) continue;
+    const { x: vx, y: vy } = parseEdge(v.edge);
+    if (!world.explored[vy][vx]) continue;
+    const e = edgeEnds(v, (val) => ox + val * cell, (val) => y + val * cell);
+    ctx.strokeStyle = C.thorn;
+    ctx.lineWidth = Math.max(3, cell * 0.42);
     ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke();
   }
   for (const s of m.seeds) {
     if (s.taken || !world.explored[s.y][s.x]) continue;
-    ctx.fillStyle = C.gold;
-    ctx.beginPath(); ctx.arc(ox + (s.x + 0.5) * cell, y + (s.y + 0.5) * cell, Math.max(2.4, cell * 0.26), 0, Math.PI * 2); ctx.fill();
+    glowDot(ctx, ox + (s.x + 0.5) * cell, y + (s.y + 0.5) * cell, cell * 0.8, '#ffb703', 0.9);
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(ox + (s.x + 0.5) * cell, y + (s.y + 0.5) * cell, Math.max(3.6, cell * 0.36), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  // Exit is always marked: the way out is worth finding.
+  // Exit is always marked, big.
   const ex = ox + (m.exit.x + 0.5) * cell, ey = y + (m.exit.y + 0.5) * cell;
-  glowDot(ctx, ex, ey, cell * 1.1, '#ffc94d', 0.8);
-  text(ctx, '★', ex, ey + 1, { font: `900 ${Math.max(13, cell * 1.05)}px ${SANS}`, color: '#ffe9a3', align: 'center' });
+  glowDot(ctx, ex, ey, cell * 1.3, '#ffb703', 0.95);
+  ctx.fillStyle = '#8a5a12';
+  ctx.beginPath(); ctx.arc(ex, ey, Math.max(8, cell * 0.62), 0, Math.PI * 2); ctx.fill();
+  text(ctx, '★', ex, ey + 1, { font: `900 ${Math.max(14, cell * 1.0)}px ${SANS}`, color: '#ffe9a3', align: 'center' });
   for (const w of world.wraiths) {
     const wc = world.cellOf(w);
     if (!world.explored[wc.y]?.[wc.x]) continue;
     ctx.fillStyle = C.wraith;
-    ctx.beginPath(); ctx.arc(ox + w.x * cell, y + w.y * cell, Math.max(2.6, cell * 0.3), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox + w.x * cell, y + w.y * cell, Math.max(4.4, cell * 0.42), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(ox + w.x * cell, y + w.y * cell, Math.max(1.8, cell * 0.16), 0, Math.PI * 2); ctx.fill();
   }
   const p = world.player;
-  glowDot(ctx, ox + p.x * cell, y + p.y * cell, cell * 0.9, '#2ec4b6', 0.9);
+  glowDot(ctx, ox + p.x * cell, y + p.y * cell, cell * 1.1, '#e4572e', 0.95);
+  ctx.fillStyle = '#e4572e';
+  ctx.beginPath(); ctx.arc(ox + p.x * cell, y + p.y * cell, Math.max(5.4, cell * 0.48), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.6; ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(ox + p.x * cell, y + p.y * cell, Math.max(3, cell * 0.34), 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = C.keeper; ctx.lineWidth = 2; ctx.stroke();
-  return y + mh + 6;
+  ctx.beginPath(); ctx.arc(ox + p.x * cell, y + p.y * cell, Math.max(2.2, cell * 0.20), 0, Math.PI * 2); ctx.fill();
+  return y + mh + 7;
 }
 
 // --------------------------------------------------------------- screens ----
-function dim(ctx, alpha = 0.62) {
-  ctx.fillStyle = `rgba(4,14,20,${alpha})`;
+function dim(ctx, alpha = 0.55) {
+  ctx.fillStyle = `rgba(30,16,48,${alpha})`;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
 }
 
 function bigButton(ctx, world, input, x, y, w, h, id, label, primary = false) {
   const hover = input && input.mouse.x >= x && input.mouse.x <= x + w && input.mouse.y >= y && input.mouse.y <= y + h;
-  rr(ctx, x, y, w, h, 14);
+  rr(ctx, x, y, w, h, 16);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  if (primary) { g.addColorStop(0, hover ? '#ffd97a' : '#ffc94d'); g.addColorStop(1, '#f59e0b'); }
-  else { g.addColorStop(0, hover ? '#21506a' : '#16303e'); g.addColorStop(1, '#10242f'); }
+  if (primary) { g.addColorStop(0, hover ? '#ffd97a' : '#ffb703'); g.addColorStop(1, '#fb8500'); }
+  else { g.addColorStop(0, hover ? '#6d439e' : '#4a2c6e'); g.addColorStop(1, '#3a2158'); }
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = primary ? '#fff3c4' : C.panelEdge; ctx.lineWidth = 1.8; ctx.stroke();
-  let fs = h > 52 ? 21 : 17;
+  ctx.strokeStyle = primary ? '#fff3c4' : C.panelEdge; ctx.lineWidth = 2.2; ctx.stroke();
+  let fs = h > 52 ? 22 : 18;
   ctx.font = `900 ${fs}px ${SANS}`;
   while (ctx.measureText(label).width > w - 28 && fs > 12) { fs -= 1; ctx.font = `900 ${fs}px ${SANS}`; }
   text(ctx, label, x + w / 2, y + h / 2 + 1, {
@@ -714,78 +962,80 @@ function bigButton(ctx, world, input, x, y, w, h, id, label, primary = false) {
 }
 
 function drawToast(ctx, world) {
-  ctx.font = `800 17px ${SANS}`;
-  const w = ctx.measureText(world.toast.text).width + 44;
-  const x = (MAZE_BOX.x + MAZE_BOX.w / 2) - w / 2, y = VIEW.h - 52;
-  rr(ctx, x, y, w, 40, 20);
-  ctx.fillStyle = 'rgba(10,28,38,0.94)'; ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 1.8; ctx.stroke();
-  text(ctx, world.toast.text, x + w / 2, y + 20.5, { font: `800 17px ${SANS}`, color: '#ffe9a3', align: 'center' });
+  ctx.font = `900 19px ${SANS}`;
+  const w = ctx.measureText(world.toast.text).width + 52;
+  const x = (MAZE_BOX.x + MAZE_BOX.w / 2) - w / 2, y = VIEW.h - 58;
+  rr(ctx, x, y, w, 46, 23);
+  ctx.fillStyle = 'rgba(51,32,77,0.97)'; ctx.fill();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.stroke();
+  text(ctx, world.toast.text, x + w / 2, y + 23.5, { font: `900 19px ${SANS}`, color: '#ffe9a3', align: 'center' });
 }
 
 function drawIntro(ctx, world) {
   const a = Math.min(1, world.intro / 0.8, (2.6 - world.intro) / 0.35 + 0.2);
   ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, a));
-  const cx = MAZE_BOX.x + MAZE_BOX.w / 2, cy = 150;
-  rr(ctx, cx - 320, cy - 52, 640, 104, 18);
-  ctx.fillStyle = 'rgba(8,24,32,0.92)'; ctx.fill();
-  ctx.strokeStyle = C.brass; ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, `LEVEL ${world.levelIndex + 1} — ${world.level.name.toUpperCase()}`, cx, cy - 24,
-    { font: `900 27px ${SERIF}`, color: '#ffe9a3', align: 'center' });
-  text(ctx, world.level.blurb, cx, cy + 8, { font: `600 15.5px ${SANS}`, color: C.ink, align: 'center' });
-  text(ctx, `🌰 gather ${world.level.seeds} sun-seeds   ·   ⚙ hedges turn every ${world.level.gatePeriod}s   ·   par ${fmtTime(world.level.par)}`,
-    cx, cy + 33, { font: `700 14px ${SANS}`, color: C.dim, align: 'center' });
+  const cx = MAZE_BOX.x + MAZE_BOX.w / 2, cy = 158;
+  rr(ctx, cx - 340, cy - 56, 680, 112, 20);
+  ctx.fillStyle = 'rgba(51,32,77,0.96)'; ctx.fill();
+  ctx.strokeStyle = C.brassHi; ctx.lineWidth = 2.6; ctx.stroke();
+  text(ctx, `LEVEL ${world.levelIndex + 1} — ${world.level.name.toUpperCase()}`, cx, cy - 26,
+    { font: `900 30px ${SERIF}`, color: '#ffe9a3', align: 'center' });
+  text(ctx, world.level.blurb, cx, cy + 8, { font: `700 16.5px ${SANS}`, color: C.ink, align: 'center' });
+  text(ctx, `🌞 gather ${world.level.seeds} sun-seeds   ·   ⚙ ${world.maze.gates.length} hedges turn every ${world.level.gatePeriod}s   ·   par ${fmtTime(world.level.par)}`,
+    cx, cy + 36, { font: `800 15px ${SANS}`, color: C.dim, align: 'center' });
   ctx.restore();
 }
 
 function drawTitle(ctx, world, input) {
-  dim(ctx, 0.55);
-  const x = 118, y = 96, w = 640, h = 608;
-  rr(ctx, x, y, w, h, 24);
+  dim(ctx, 0.60);
+  const x = 118, y = 88, w = 700, h = 624;
+  rr(ctx, x, y, w, h, 26);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(13,38,50,0.97)'); g.addColorStop(1, 'rgba(8,24,32,0.97)');
+  g.addColorStop(0, 'rgba(74,44,110,0.98)'); g.addColorStop(1, 'rgba(43,29,63,0.98)');
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = C.brass; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.stroke();
   const cx = x + w / 2;
-  text(ctx, '🌿 EMBERROOT 🌿', cx, y + 62, { font: `900 54px ${SERIF}`, color: '#ffe9a3', align: 'center' });
-  text(ctx, 'THE LIVING MAZE', cx, y + 104, { font: `800 19px ${SANS}`, color: C.keeper, align: 'center' });
+  text(ctx, '🌿 EMBERROOT 🌿', cx, y + 60, { font: `900 58px ${SERIF}`, color: '#ffe9a3', align: 'center' });
+  text(ctx, 'THE LIVING MAZE', cx, y + 104, { font: `900 21px ${SANS}`, color: '#7ed491', align: 'center' });
   text(ctx, 'The hedges turn. The thorns choke the shortcuts. Carry the light out.', cx, y + 134,
-    { font: `italic 600 16px ${SERIF}`, color: C.dim, align: 'center' });
+    { font: `italic 700 17px ${SERIF}`, color: C.dim, align: 'center' });
 
   const how = [
     ['⚙', 'Turning hedges', 'Brass gates swing shut and open on a timer — routes change under you.'],
-    ['🔥', 'Burn the thorns', 'Spend embers (E) to burn vine shortcuts. Flares (click) reveal map, stun wraiths.'],
-    ['🌰', 'Sun-seeds & the portal', 'Gather every seed to unseal the EXIT portal, marked ★ on your filling map.'],
-    ['👻', 'Mind the wraiths', 'Caught means −1 heart, +8 seconds, and waking at the last lit brazier.'],
+    ['🔥', 'Burn thorns, dash in fire', 'Embers (E) burn vine shortcuts. Dashing leaves an ember trail that stuns wraiths.'],
+    ['🌞', 'Sun-seeds & the portal', 'Gather every seed to unseal the EXIT. Flares stun wraiths and leaves point the way.'],
+    ['👻', 'Mind the wraiths', 'Caught means −1 ❤️, +8 seconds, and waking at the last lit brazier.'],
   ];
-  let cy = y + 176;
+  let cy = y + 172;
   for (const [icon, head, body] of how) {
-    text(ctx, icon, x + 52, cy + 12, { font: '26px ' + SANS, align: 'center' });
-    text(ctx, head, x + 88, cy, { font: `800 16.5px ${SANS}`, color: '#fff' });
-    text(ctx, body, x + 88, cy + 23, { font: `600 13.5px ${SANS}`, color: C.dim });
-    cy += 56;
+    text(ctx, icon, x + 54, cy + 12, { font: '30px ' + SANS, align: 'center' });
+    text(ctx, head, x + 94, cy, { font: `900 18px ${SANS}`, color: '#fff' });
+    text(ctx, body, x + 94, cy + 25, { font: `600 14.5px ${SANS}`, color: C.dim });
+    cy += 58;
   }
 
-  bigButton(ctx, world, input, cx - 170, cy + 6, 340, 60, 'start', '▶  ENTER THE MAZE', true);
-  cy += 88;
-  text(ctx, 'CHOOSE A LEVEL', cx, cy, { font: `800 12px ${SANS}`, color: C.dim, align: 'center' });
-  cy += 16;
-  const bw = 92, gap = 10, total = LEVELS.length * bw + (LEVELS.length - 1) * gap;
+  bigButton(ctx, world, input, cx - 185, cy + 4, 370, 64, 'start', '▶  ENTER THE MAZE', true);
+  cy += 94;
+  text(ctx, '6 MAZES — BIGGER, QUICKER HEDGES, MORE WRAITHS', cx, cy,
+    { font: `900 13px ${SANS}`, color: C.dim, align: 'center' });
+  cy += 18;
+  const bw = 100, gap = 10, total = LEVELS.length * bw + (LEVELS.length - 1) * gap;
   LEVELS.forEach((lv, i) => {
     const bx = cx - total / 2 + i * (bw + gap);
     const locked = i + 1 > world.unlocked;
-    rr(ctx, bx, cy, bw, 62, 12);
-    ctx.fillStyle = locked ? 'rgba(16,36,46,0.8)' : i === world.levelIndex ? 'rgba(92,67,21,0.95)' : '#16303e';
+    rr(ctx, bx, cy, bw, 72, 14);
+    ctx.fillStyle = locked ? 'rgba(43,29,63,0.85)' : i === world.levelIndex ? '#8a5a12' : '#4a2c6e';
     ctx.fill();
-    ctx.strokeStyle = i === world.levelIndex && !locked ? C.gold : C.panelEdge; ctx.lineWidth = 1.6; ctx.stroke();
-    text(ctx, locked ? '🔒' : `${i + 1}`, bx + bw / 2, cy + 20, { font: `900 19px ${SANS}`, color: locked ? C.dim : '#fff', align: 'center' });
-    text(ctx, ['Sprout','Thorn','Turning','Hollow','Ember','Heart'][i], bx + bw / 2, cy + 40, { font: `700 10.5px ${SANS}`, color: C.dim, align: 'center' });
-    text(ctx, world.best[i] ? `★ ${fmtTime(world.best[i])}` : `par ${fmtTime(lv.par)}`, bx + bw / 2, cy + 54,
-      { font: `600 10px ${SANS}`, color: world.best[i] ? C.gold : C.dim, align: 'center' });
-    if (!locked) world.buttons.push({ id: `level:${i}`, x: bx, y: cy, w: bw, h: 62 });
+    ctx.strokeStyle = i === world.levelIndex && !locked ? C.gold : C.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+    text(ctx, locked ? '🔒' : `${i + 1}`, bx + bw / 2, cy + 21, { font: `900 22px ${SANS}`, color: locked ? C.dim : '#fff', align: 'center' });
+    text(ctx, ['Sprout', 'Thorn', 'Turning', 'Hollow', 'Ember', 'Heart'][i], bx + bw / 2, cy + 44,
+      { font: `800 12px ${SANS}`, color: C.dim, align: 'center' });
+    text(ctx, world.best[i] ? `★ ${fmtTime(world.best[i])}` : `⚙${lv.gates} par ${fmtTime(lv.par)}`,
+      bx + bw / 2, cy + 61, { font: `700 11px ${SANS}`, color: world.best[i] ? C.gold : C.dim, align: 'center' });
+    if (!locked) world.buttons.push({ id: `level:${i}`, x: bx, y: cy, w: bw, h: 72 });
   });
-  text(ctx, 'WASD / arrows move · Shift dash · E burn · click flare · P pause · M mute', cx, y + h - 24,
-    { font: `600 12.5px ${SANS}`, color: C.dim, align: 'center' });
+  text(ctx, 'WASD / arrows move · Shift ember-dash · E burn · click flare · P pause · M mute', cx, y + h - 24,
+    { font: `700 13.5px ${SANS}`, color: C.dim, align: 'center' });
 }
 
 function statGrid(ctx, world, cx, cy) {
@@ -794,81 +1044,82 @@ function statGrid(ctx, world, cx, cy) {
     ['STEPS', `${world.steps}`, 'cells walked'],
     ['MAP', `${world.exploredPct}%`, 'explored'],
     ['HEARTS', `${world.hearts}/${TUNING.hearts}`, world.penalty ? `+${world.penalty}s penalties` : 'never caught'],
-    ['SCORE', `${world.score}`, world.best[world.levelIndex] ? `best time ${fmtTime(world.best[world.levelIndex])}` : ''],
+    ['SCORE', `${world.score}`, world.best[world.levelIndex] ? `best ${fmtTime(world.best[world.levelIndex])}` : ''],
   ];
-  const bw = 118, gap = 10, total = stats.length * bw + (stats.length - 1) * gap;
+  const bw = 124, gap = 10, total = stats.length * bw + (stats.length - 1) * gap;
   stats.forEach(([label, value, sub], i) => {
     const bx = cx - total / 2 + i * (bw + gap);
-    rr(ctx, bx, cy, bw, 84, 14);
-    ctx.fillStyle = '#122c3a'; ctx.fill();
-    ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 1.4; ctx.stroke();
-    text(ctx, label, bx + bw / 2, cy + 18, { font: `800 11px ${SANS}`, color: C.dim, align: 'center' });
-    text(ctx, value, bx + bw / 2, cy + 44, { font: `900 25px ${SANS}`, color: '#fff', align: 'center' });
-    text(ctx, sub, bx + bw / 2, cy + 68, { font: `600 10.5px ${SANS}`, color: C.gold, align: 'center' });
+    rr(ctx, bx, cy, bw, 92, 16);
+    ctx.fillStyle = '#452a68'; ctx.fill();
+    ctx.strokeStyle = C.panelEdge; ctx.lineWidth = 1.8; ctx.stroke();
+    text(ctx, label, bx + bw / 2, cy + 20, { font: `900 12px ${SANS}`, color: C.dim, align: 'center' });
+    text(ctx, value, bx + bw / 2, cy + 50, { font: `900 28px ${SANS}`, color: '#fff', align: 'center' });
+    text(ctx, sub, bx + bw / 2, cy + 76, { font: `700 11.5px ${SANS}`, color: C.gold, align: 'center' });
   });
 }
 
 function drawComplete(ctx, world, input) {
-  dim(ctx, 0.58);
+  dim(ctx, 0.45);
   const victory = world.screen === 'victory';
-  const w = 760, h = 470, x = 92, y = (VIEW.h - h) / 2 - 10;
-  rr(ctx, x, y, w, h, 24);
+  // Panel sits left so the keeper standing at the open portal stays visible.
+  const w = 700, h = 500, x = 36, y = (VIEW.h - h) / 2 - 6;
+  rr(ctx, x, y, w, h, 26);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(16,44,52,0.98)'); g.addColorStop(1, 'rgba(8,24,32,0.98)');
+  g.addColorStop(0, 'rgba(74,44,110,0.98)'); g.addColorStop(1, 'rgba(43,29,63,0.98)');
   ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = 3.2; ctx.stroke();
   const cx = x + w / 2;
-  text(ctx, victory ? '🌟 THE LIGHT IS OUT 🌟' : '✦ LEVEL COMPLETE ✦', cx, y + 58,
-    { font: `900 40px ${SERIF}`, color: '#ffe9a3', align: 'center' });
+  text(ctx, victory ? '🌟 THE LIGHT IS OUT 🌟' : '✦ LEVEL COMPLETE ✦', cx, y + 60,
+    { font: `900 44px ${SERIF}`, color: '#ffe9a3', align: 'center' });
   text(ctx, victory
     ? 'You crossed the Heart of the Root and carried the lantern home.'
     : `${world.level.name} is behind you. The hedges settle… for now.`,
-    cx, y + 96, { font: `italic 600 16px ${SERIF}`, color: C.dim, align: 'center' });
+    cx, y + 102, { font: `italic 700 17px ${SERIF}`, color: C.dim, align: 'center' });
   const stars = world.stars;
   for (let i = 0; i < 3; i++) {
-    const sx = cx + (i - 1) * 76, sy = y + 152;
-    if (i < stars) glowDot(ctx, sx, sy, 44, '#ffc94d', 0.65);
-    text(ctx, '★', sx, sy, { font: '58px ' + SANS, color: i < stars ? C.gold : '#33505f', align: 'center' });
+    const sx = cx + (i - 1) * 84, sy = y + 162;
+    if (i < stars) glowDot(ctx, sx, sy, 50, '#ffb703', 0.7);
+    text(ctx, '★', sx, sy, { font: '66px ' + SANS, color: i < stars ? C.gold : '#5b4a7a', align: 'center' });
   }
-  statGrid(ctx, world, cx, y + 196);
-  if (!victory) bigButton(ctx, world, input, cx - 320, y + 318, 300, 58, 'next', `▶  LEVEL ${world.levelIndex + 2}: ${LEVELS[world.levelIndex + 1].name.toUpperCase()}`, true);
-  else bigButton(ctx, world, input, cx - 320, y + 318, 300, 58, 'again', '▶  PLAY AGAIN', true);
-  bigButton(ctx, world, input, cx + 20, y + 318, 140, 58, 'replay', '↻ Replay');
-  bigButton(ctx, world, input, cx + 180, y + 318, 140, 58, 'title', '⌂ Title');
-  text(ctx, victory ? 'Every hedge you turned, every vine you burned — the maze remembers.' : 'Next maze: bigger, quicker hedges, more thorns.',
-    cx, y + 412, { font: `600 13.5px ${SANS}`, color: C.dim, align: 'center' });
+  statGrid(ctx, world, cx, y + 210);
+  if (!victory) bigButton(ctx, world, input, cx - 330, y + 336, 310, 62, 'next', `▶ LEVEL ${world.levelIndex + 2}: ${LEVELS[world.levelIndex + 1].name.toUpperCase()}`, true);
+  else bigButton(ctx, world, input, cx - 330, y + 336, 310, 62, 'again', '▶  PLAY AGAIN', true);
+  bigButton(ctx, world, input, cx - 4, y + 336, 156, 62, 'replay', '↻ Replay');
+  bigButton(ctx, world, input, cx + 168, y + 336, 156, 62, 'title', '⌂ Title');
+  text(ctx, victory ? 'Every hedge you turned, every vine you burned — the maze remembers.' : 'Next maze: bigger, quicker hedges, more thorns, more wraiths.',
+    cx, y + 440, { font: `700 15px ${SANS}`, color: C.dim, align: 'center' });
 }
 
 function drawGameOver(ctx, world, input) {
-  dim(ctx, 0.66);
-  const w = 620, h = 400, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
-  rr(ctx, x, y, w, h, 24);
-  ctx.fillStyle = 'rgba(20,16,36,0.98)'; ctx.fill();
-  ctx.strokeStyle = C.wraith; ctx.lineWidth = 2.4; ctx.stroke();
+  dim(ctx, 0.58);
+  const w = 700, h = 430, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
+  rr(ctx, x, y, w, h, 26);
+  ctx.fillStyle = 'rgba(43,29,63,0.98)'; ctx.fill();
+  ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 3; ctx.stroke();
   const cx = VIEW.w / 2;
-  text(ctx, '🕯 THE LANTERN GOES OUT', cx, y + 66, { font: `900 34px ${SERIF}`, color: '#d9ccff', align: 'center' });
-  text(ctx, `The wraiths of ${world.level.name} kept their maze this time.`, cx, y + 106,
-    { font: `italic 600 15.5px ${SERIF}`, color: C.dim, align: 'center' });
-  statGrid(ctx, world, cx, y + 140);
-  bigButton(ctx, world, input, cx - 260, y + 268, 250, 58, 'retry', '↻  TRY AGAIN', true);
-  bigButton(ctx, world, input, cx + 10, y + 268, 250, 58, 'title', '⌂  TITLE');
+  text(ctx, '🕯 THE LANTERN GOES OUT', cx, y + 68, { font: `900 38px ${SERIF}`, color: '#e0aaff', align: 'center' });
+  text(ctx, `The wraiths of ${world.level.name} kept their maze this time.`, cx, y + 110,
+    { font: `italic 700 16.5px ${SERIF}`, color: C.dim, align: 'center' });
+  statGrid(ctx, world, cx, y + 146);
+  bigButton(ctx, world, input, cx - 270, y + 288, 260, 62, 'retry', '↻  TRY AGAIN', true);
+  bigButton(ctx, world, input, cx + 10, y + 288, 260, 62, 'title', '⌂  TITLE');
 }
 
 function drawPaused(ctx, world, input) {
-  dim(ctx, 0.6);
-  const w = 520, h = 420, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
-  rr(ctx, x, y, w, h, 24);
-  ctx.fillStyle = 'rgba(10,28,38,0.98)'; ctx.fill();
-  ctx.strokeStyle = C.brass; ctx.lineWidth = 2.2; ctx.stroke();
+  dim(ctx, 0.52);
+  const w = 560, h = 450, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2;
+  rr(ctx, x, y, w, h, 26);
+  ctx.fillStyle = 'rgba(51,32,77,0.98)'; ctx.fill();
+  ctx.strokeStyle = C.brassHi; ctx.lineWidth = 2.8; ctx.stroke();
   const cx = VIEW.w / 2;
-  text(ctx, '⏸ PAUSED', cx, y + 58, { font: `900 36px ${SERIF}`, color: '#ffe9a3', align: 'center' });
-  text(ctx, `${world.level.name} · ${fmtTime(world.elapsed)} · map ${world.exploredPct}%`, cx, y + 94,
-    { font: `600 15px ${SANS}`, color: C.dim, align: 'center' });
-  bigButton(ctx, world, input, cx - 160, y + 126, 320, 56, 'resume', '▶  RESUME', true);
-  bigButton(ctx, world, input, cx - 160, y + 196, 320, 52, 'restart', '↻  RESTART LEVEL');
-  bigButton(ctx, world, input, cx - 160, y + 260, 320, 52, 'title', '⌂  TITLE');
-  text(ctx, 'WASD move · Shift dash · E burn vine · click / F flare', cx, y + 348,
-    { font: `600 13px ${SANS}`, color: C.dim, align: 'center' });
-  text(ctx, 'The hedges turn on their timer — watch the brass bar.', cx, y + 374,
-    { font: `600 13px ${SANS}`, color: C.dim, align: 'center' });
+  text(ctx, '⏸ PAUSED', cx, y + 60, { font: `900 40px ${SERIF}`, color: '#ffe9a3', align: 'center' });
+  text(ctx, `${world.level.name} · ${fmtTime(world.elapsed)} · map ${world.exploredPct}%`, cx, y + 100,
+    { font: `700 16.5px ${SANS}`, color: C.dim, align: 'center' });
+  bigButton(ctx, world, input, cx - 175, y + 134, 350, 60, 'resume', '▶  RESUME', true);
+  bigButton(ctx, world, input, cx - 175, y + 208, 350, 56, 'restart', '↻  RESTART LEVEL');
+  bigButton(ctx, world, input, cx - 175, y + 278, 350, 56, 'title', '⌂  TITLE');
+  text(ctx, 'WASD move · Shift ember-dash · E burn vine · click / F flare', cx, y + 376,
+    { font: `700 14.5px ${SANS}`, color: C.dim, align: 'center' });
+  text(ctx, 'Dash fire stuns wraiths. Flare leaves point to the exit.', cx, y + 404,
+    { font: `700 14.5px ${SANS}`, color: C.dim, align: 'center' });
 }

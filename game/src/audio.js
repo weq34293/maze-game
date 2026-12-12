@@ -79,5 +79,6 @@ export const sfx = {
   win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.55, { type: 'triangle', gain: 0.14, delay: i * 0.13 })); },
   lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.5, { type: 'triangle', gain: 0.12, delay: i * 0.16 })); },
   click() { tone(740, 0.06, { type: 'triangle', gain: 0.07 }); },
+  trailStun() { noise(0.3, { gain: 0.16, freq: 1800, slideTo: 400 }); tone(988, 0.3, { type: 'triangle', gain: 0.1, slide: -500 }); },
   dash() { noise(0.16, { gain: 0.05, freq: 900, slideTo: 1800 }); },
 };

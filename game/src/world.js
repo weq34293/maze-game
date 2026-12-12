@@ -48,6 +48,10 @@ export class World {
       wanderTarget: null, wobble: i * 2.1, hunting: false,
     }));
     this.explored = Array.from({ length: m.rows }, () => new Array(m.cols).fill(false));
+    this.visitedPath = [{ ...m.start }]; // golden footprints: progress you can see
+    this.emberTrail = [];                // burning dash trail {x, y, until}
+    this.exitHintUntil = 0;              // flare wind-leaves point to the exit
+    this.exitHintPath = [];
     this.elapsed = 0;
     this.steps = 0;
     this.lastCell = { ...m.start };
@@ -203,6 +207,49 @@ export class World {
     return true;
   }
 
+  // NEW in v2: dashing drops a burning ember trail behind the keeper.
+  leaveEmberTrail() {
+    const p = this.player;
+    const last = this.emberTrail[this.emberTrail.length - 1];
+    if (last && Math.hypot(last.x - p.x, last.y - p.y) < 0.34) return;
+    this.emberTrail.push({ x: p.x, y: p.y, until: this.time + TUNING.emberTrailLifeSec });
+    if (this.emberTrail.length > 60) this.emberTrail.shift();
+  }
+
+  // NEW in v2: a wraith that steps into the ember trail is stunned cold.
+  stunWraithOnTrail(w) {
+    if (w.stun > 0) return false;
+    for (const t of this.emberTrail) {
+      if (t.until > this.time && Math.hypot(w.x - t.x, w.y - t.y) < 0.55) {
+        w.stun = TUNING.emberTrailStunSec;
+        w.hunting = false;
+        this.burst(w.x, w.y, '#fb8500', 30, 2.4, 0.9, 0.08);
+        this.rings.push({ x: w.x, y: w.y, r: 0.25, maxR: 1.1, color: '#fb8500', life: 0.6 });
+        sfx.trailStun();
+        this.say('Ember trail! The wraith stepped in your fire — STUNNED', 2.4);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // NEW in v2: after a flare, wind-leaves stream along the true route to
+  // the exit for a few seconds — a hint you earn, not a permanent arrow.
+  showExitHintLeaves() {
+    let path = this.routeTo(this.maze.exit);
+    if (!path) { // a shut gate blocks the direct route: hint along the true route
+      const here = this.cellOf(this.player);
+      let best = 0, bestD = 1e9;
+      this.maze.route.forEach((c, i) => {
+        const d = Math.abs(c.x - here.x) + Math.abs(c.y - here.y);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      path = [here, ...this.maze.route.slice(best)];
+    }
+    this.exitHintPath = path;
+    this.exitHintUntil = this.time + TUNING.exitHintSec;
+  }
+
   castFlare(cx, cy) {
     if (this.flares <= 0) { this.say('No flares left — find a blue flare crystal', 2.2); sfx.bump(); return false; }
     this.flares--;
@@ -214,7 +261,8 @@ export class World {
       if (Math.hypot(w.x - cx, w.y - cy) <= TUNING.flareRadius) { w.stun = TUNING.flareStunSec; stunned++; }
     }
     sfx.flare();
-    this.say(stunned ? `Flare burst — ${stunned} wraith${stunned > 1 ? 's' : ''} stunned, map revealed` : 'Flare burst — the map fills in', 2.2);
+    this.showExitHintLeaves();
+    this.say(stunned ? `Flare burst — ${stunned} wraith${stunned > 1 ? 's' : ''} stunned, leaves point to EXIT` : 'Flare burst — wind-leaves point to the EXIT', 2.4);
     return true;
   }
 
@@ -232,6 +280,7 @@ export class World {
     for (const g of this.maze.gates) g.anim = Math.max(0, g.anim - dt * 1.6);
     for (const v of this.maze.vines) v.burnAnim = Math.max(0, v.burnAnim - dt * 0.8);
 
+    this.emberTrail = this.emberTrail.filter((t) => t.until > this.time);
     if (this.screen !== 'playing') return;
     this.elapsed += dt;
     this.intro = Math.max(0, this.intro - dt);
@@ -267,8 +316,11 @@ export class World {
       this.collide(p, TUNING.playerRadius);
       p.y += mv.y * speed * dt;
       this.collide(p, TUNING.playerRadius);
-      if (wantDash && Math.random() < 0.5) {
-        this.particles.push({ x: p.x, y: p.y + 0.2, vx: -mv.x, vy: -mv.y, life: 0.35, maxLife: 0.35, color: '#ffc94d', size: 0.05 });
+      if (wantDash) {
+        this.leaveEmberTrail();
+        if (Math.random() < 0.6) {
+          this.particles.push({ x: p.x, y: p.y + 0.2, vx: -mv.x, vy: -mv.y, life: 0.35, maxLife: 0.35, color: '#fb8500', size: 0.07 });
+        }
       }
       p.trail.push({ x: p.x, y: p.y, t: this.time });
       if (p.trail.length > 90) p.trail.shift();
@@ -278,6 +330,7 @@ export class World {
     if (cell.x !== this.lastCell.x || cell.y !== this.lastCell.y) {
       this.steps++;
       this.lastCell = cell;
+      this.visitedPath.push({ ...cell });
       sfx.step();
       this.exploreAround(cell.x, cell.y, TUNING.exploreRadius);
     }
@@ -336,6 +389,7 @@ export class World {
     const playerCell = this.cellOf(p);
     for (const w of this.wraiths) {
       w.wobble += dt * 3;
+      this.stunWraithOnTrail(w);
       if (w.stun > 0) { w.stun -= dt; continue; }
       w.repath -= dt;
       const wCell = this.cellOf(w);
@@ -383,6 +437,8 @@ export class World {
           sfx.lose();
         } else {
           p.x = this.respawn.x + 0.5; p.y = this.respawn.y + 0.5;
+          this.emberTrail = [];
+          this.visitedPath.push({ ...this.respawn });
           p.invuln = 2.5;
           this.lastCell = { ...this.respawn };
           this.exploreAround(this.respawn.x, this.respawn.y, TUNING.exploreRadius);
