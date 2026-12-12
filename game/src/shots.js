@@ -35,7 +35,7 @@ export function stageShot(world, name) {
     world.setupLevel(0);
     world.screen = 'title';
     walkRoute(world, 0.42);
-    world.elapsed = 0; world.steps = 0;
+    world.elapsed = 52;
     return true;
   }
   if (name === 'cover') {

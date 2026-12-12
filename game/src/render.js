@@ -435,7 +435,7 @@ function drawCrystal(ctx, world, f, X, Y, cell) {
 }
 
 function drawKeeper(ctx, world, X, Y, cell0) {
-  const cell = cell0 * 1.22;
+  const cell = cell0 * 1.30;
   const p = world.player, t = world.time;
   const cx = X(p.x), cy = Y(p.y);
   const bob = p.moving ? Math.abs(Math.sin(p.bob)) * cell * 0.07 : Math.sin(t * 2.2) * cell * 0.02;
@@ -604,14 +604,14 @@ function drawPanel(ctx, world, input) {
   text(ctx, 'LEGEND', px, cy, { font: `800 12px ${SANS}`, color: C.dim });
   cy += 20;
   const legend = [
-    ['⚙', C.brassHi, 'turning hedge gate'],
-    ['🌵', C.thornHi, 'thorn vine — burn it'],
-    ['👻', C.wraith, 'wraith — caught = +8s, −1 heart'],
-    ['🕯', C.ember, 'brazier — checkpoint'],
-    ['🌰', C.gold, 'sun-seed — opens the portal'],
+    ['⚙', C.brassHi, 'turning gate — pink = turning now'],
+    ['❦', C.thornHi, 'thorn vine — burn with an ember'],
+    ['☾', C.wraith, 'wraith — caught = +8s, −1 heart'],
+    ['♨', C.ember, 'brazier — checkpoint'],
+    ['☀', C.gold, 'sun-seed — opens the portal'],
   ];
   for (const [icon, color, label] of legend) {
-    text(ctx, icon, px + 2, cy, { font: '14px ' + SANS, color });
+    text(ctx, icon, px + 2, cy, { font: '900 15px ' + SANS, color });
     text(ctx, label, px + 28, cy, { font: `600 13px ${SANS}`, color: C.ink });
     cy += 21;
   }
@@ -740,7 +740,7 @@ function drawIntro(ctx, world) {
 
 function drawTitle(ctx, world, input) {
   dim(ctx, 0.55);
-  const x = 64, y = 96, w = 660, h = 608;
+  const x = 118, y = 96, w = 640, h = 608;
   rr(ctx, x, y, w, h, 24);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, 'rgba(13,38,50,0.97)'); g.addColorStop(1, 'rgba(8,24,32,0.97)');
@@ -811,13 +811,13 @@ function statGrid(ctx, world, cx, cy) {
 function drawComplete(ctx, world, input) {
   dim(ctx, 0.58);
   const victory = world.screen === 'victory';
-  const w = 760, h = 470, x = (VIEW.w - w) / 2, y = (VIEW.h - h) / 2 - 10;
+  const w = 760, h = 470, x = 92, y = (VIEW.h - h) / 2 - 10;
   rr(ctx, x, y, w, h, 24);
   const g = ctx.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, 'rgba(16,44,52,0.98)'); g.addColorStop(1, 'rgba(8,24,32,0.98)');
   ctx.fillStyle = g; ctx.fill();
   ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.stroke();
-  const cx = VIEW.w / 2;
+  const cx = x + w / 2;
   text(ctx, victory ? '🌟 THE LIGHT IS OUT 🌟' : '✦ LEVEL COMPLETE ✦', cx, y + 58,
     { font: `900 40px ${SERIF}`, color: '#ffe9a3', align: 'center' });
   text(ctx, victory
