@@ -1,8 +1,9 @@
 // shots.js — deterministic screenshot staging (?shot=cover|title|deep|win).
 // One job: put the real game into its most legible states — the full loop
-// in one frame (seeds done, EXIT OPEN, trail stun, combo, gates mid-turn),
-// standing on a moon-bloom, the settlement — using only the game's own
-// state, so every screenshot is a true render.
+// in one frame (seeds done, EXIT OPEN, trail stun, combo, gates mid-turn,
+// fireflies streaming to the exit), standing on a moon-bloom, the
+// settlement — using only the game's own state, so every screenshot is a
+// true render. v4: no toast banners in staged frames; the scene speaks.
 
 import { bfsPath } from './maze.js';
 
@@ -87,8 +88,10 @@ export function stageShot(world, name) {
       world.wraiths[0].wobble = 1.1;
       world.exploreAround(trailCell.x, trailCell.y, 1);
     }
-    world.say('✦ EXIT OPEN — run for it!', 99);
-    world.toast.until = world.time + 99;
+    // v4: wake the swarm — halo around the keeper, guide stream of
+    // fireflies flowing along the true route to the open EXIT.
+    world.wakeFireflies();
+    world.toast = null;
     return true;
   }
   if (name === 'deep') {
@@ -149,8 +152,9 @@ export function stageShot(world, name) {
       world.wraiths[1].hunting = true;
       world.exploreAround(Math.floor(world.wraiths[1].x), Math.floor(world.wraiths[1].y), 1);
     }
-    world.say('🔥 Trail STUNNED the wraith — leaves → EXIT', 99);
-    world.toast.until = world.time + 99;
+    // v4: fireflies awake here too, streaming toward the last sun-seed.
+    world.wakeFireflies();
+    world.toast = null;
     return true;
   }
   if (name === 'win') {
@@ -166,6 +170,7 @@ export function stageShot(world, name) {
     world.hearts = 3;
     world.steps = 88;
     world.combo = { count: 0, mult: 1, until: 0, score: 1250, best: 4, lastPoints: 800, lastKind: 'trailStun' };
+    world.fireflies = { count: 16, guidePath: [], guideUntil: 0, guideKind: '' };
     world.best[3] = 142;
     world.unlocked = 5;
     for (const w of world.wraiths) { w.x = 10.5; w.y = 7.5; w.hunting = false; }

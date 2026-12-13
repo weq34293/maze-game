@@ -56,6 +56,9 @@ export class World {
     // combo.score is real points, added into the level score.
     this.combo = { count: 0, mult: 1, until: 0, score: 0, best: 0, lastPoints: 0, lastKind: '' };
     this.floaters = [];                  // rising "+300" score text {x,y,text,color,born,until}
+    // NEW in v4: the firefly swarm. count = how many orbit the keeper;
+    // guidePath/guideUntil = the glowing stream toward the next objective.
+    this.fireflies = { count: TUNING.fireflyBase, guidePath: [], guideUntil: 0, guideKind: '' };
     this.elapsed = 0;
     this.steps = 0;
     this.lastCell = { ...m.start };
@@ -294,7 +297,40 @@ export class World {
       born: this.time, until: this.time + 1.5,
     });
     if (c.mult >= 2) sfx.combo(c.mult);
+    this.wakeFireflies(); // v4: every chain event gathers the swarm + guide
     return points;
+  }
+
+  // NEW in v4: wake the fireflies. Called on every combo event: the swarm
+  // grows with the multiplier, and a stream of them flows along the true
+  // BFS route to the nearest un-gathered sun-seed — or, once the portal is
+  // unsealed, straight to the EXIT. Guidance you earn by playing boldly.
+  wakeFireflies() {
+    const f = this.fireflies;
+    f.count = Math.min(TUNING.fireflyMax,
+      TUNING.fireflyBase + (this.combo.mult - 1) * TUNING.fireflyPerCombo + this.seedsHeld * 2);
+    let target = null, kind = 'exit';
+    if (!this.portalOpen) {
+      let bestD = 1e9;
+      for (const s of this.maze.seeds) {
+        if (s.taken) continue;
+        const d = Math.abs(s.x - this.player.x) + Math.abs(s.y - this.player.y);
+        if (d < bestD) { bestD = d; target = s; kind = 'seed'; }
+      }
+    }
+    if (!target) { target = this.maze.exit; kind = 'exit'; }
+    // Prefer a route that is walkable right now; if a shut gate blocks it,
+    // still stream along the maze's true corridor route (walls respected).
+    let path = this.routeTo(target);
+    if (!path || path.length < 2) {
+      path = bfsPath(this.maze.cells, this.maze.cols, this.maze.rows,
+        this.cellOf(this.player), target, () => true);
+    }
+    f.guidePath = path || [];
+    f.guideKind = kind;
+    f.guideUntil = this.time + TUNING.fireflyGuideSec;
+    sfx.fireflies(f.count);
+    return f;
   }
 
   // NEW in v3: the moon-bloom under the keeper's feet, if any.
@@ -379,6 +415,7 @@ export class World {
     if (this.combo.count > 0 && this.time >= this.combo.until) {
       this.combo.count = 0;
       this.combo.mult = 1;
+      this.fireflies.count = TUNING.fireflyBase + this.seedsHeld * 2; // swarm settles
     }
     this.floaters = this.floaters.filter((f) => f.until > this.time);
 

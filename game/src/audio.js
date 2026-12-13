@@ -88,4 +88,10 @@ export const sfx = {
   },
   // NEW in v3: combo blip, pitch climbs with the multiplier.
   combo(mult) { tone(660 + Math.min(5, mult) * 140, 0.16, { type: 'triangle', gain: 0.10 }); },
+  // NEW in v4: fireflies wake — a soft glassy sparkle as the swarm gathers.
+  fireflies(count) {
+    const notes = [1568, 1760, 2093, 2349, 2637];
+    notes.slice(0, Math.min(notes.length, 2 + Math.floor(count / 5)))
+      .forEach((f, i) => tone(f, 0.30, { type: 'sine', gain: 0.055, delay: i * 0.06 }));
+  },
 };

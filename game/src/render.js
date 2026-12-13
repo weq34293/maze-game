@@ -114,30 +114,49 @@ function drawMaze(ctx, world) {
   const Y = (cy) => oy + cy * cell;
   const t = world.time;
 
-  // Garden frame and stone-slab floor. Explored slabs are warm gold-cream;
-  // unexplored are pale lilac — the whole maze stays legible, and the map
-  // visibly fills with gold as the keeper walks.
+  // v4 floor: warm flagstones where the keeper has walked, cool dusky
+  // stone where the maze still sleeps. Each slab is inset with a soft
+  // joint, a whisper of moss in some corners, and a rare tiny flower —
+  // material and depth, but calm enough to read at thumbnail size.
   rr(ctx, ox - 12, oy - 12, cell * m.cols + 24, cell * m.rows + 24, 18);
-  ctx.fillStyle = '#f7ead0'; ctx.fill();
+  const frameG = ctx.createLinearGradient(ox, oy, ox, oy + cell * m.rows);
+  frameG.addColorStop(0, '#f3dfae'); frameG.addColorStop(1, '#d9b978');
+  ctx.fillStyle = frameG; ctx.fill();
   ctx.strokeStyle = C.brass; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#6d5a8a';
+  ctx.fillRect(X(0), Y(0), cell * m.cols, cell * m.rows); // joints show through
   for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) {
     const seen = world.explored[y][x];
+    const tone = hash2(x * 3 + 1, y * 5 + 2);
     ctx.fillStyle = seen
-      ? ((x + y) % 2 ? C.soilSeen : C.soilLit)
+      ? ((x + y) % 2 ? (tone > 0.5 ? '#f0cf8e' : C.soilSeen) : (tone > 0.5 ? C.soilLit : '#f2dcab'))
       : ((x + y) % 2 ? C.soilCold : C.soilCold2);
-    ctx.fillRect(X(x), Y(y), cell, cell);
-    ctx.strokeStyle = seen ? 'rgba(185,126,30,0.28)' : 'rgba(90,80,130,0.30)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(X(x) + 0.5, Y(y) + 0.5, cell - 1, cell - 1);
-    if (seen && hash2(x, y) > 0.90) { // a few flowers on walked ground (v3: less noise)
-      const fx = X(x) + cell * (0.22 + hash2(x, y + 40) * 0.56), fy = Y(y) + cell * 0.80;
-      ctx.fillStyle = hash2(x + 9, y) > 0.5 ? '#ff5c8a' : '#ffb703';
+    const inset = Math.max(1.5, cell * 0.045);
+    rr(ctx, X(x) + inset, Y(y) + inset, cell - inset * 2, cell - inset * 2, cell * 0.14);
+    ctx.fill();
+    // Sun-kissed top edge on walked stone; cool sheen on sleeping stone.
+    ctx.strokeStyle = seen ? 'rgba(255,250,230,0.55)' : 'rgba(220,215,245,0.28)';
+    ctx.lineWidth = Math.max(1.2, cell * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(X(x) + cell * 0.16, Y(y) + inset + 1.5);
+    ctx.lineTo(X(x) + cell * 0.84, Y(y) + inset + 1.5);
+    ctx.stroke();
+    if (hash2(x + 31, y + 7) > 0.82) { // moss creeping into a corner
+      ctx.fillStyle = seen ? 'rgba(127,174,90,0.35)' : 'rgba(90,120,110,0.30)';
+      ctx.beginPath();
+      ctx.ellipse(X(x) + cell * (0.18 + hash2(x, y + 9) * 0.2), Y(y) + cell * 0.86,
+        cell * 0.20, cell * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (seen && hash2(x, y) > 0.93) { // a rare flower on walked ground
+      const fx = X(x) + cell * (0.24 + hash2(x, y + 40) * 0.52), fy = Y(y) + cell * 0.78;
+      ctx.fillStyle = hash2(x + 9, y) > 0.5 ? '#ff8fab' : '#ffd166';
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        ctx.beginPath(); ctx.arc(fx + Math.cos(a) * cell * 0.055, fy + Math.sin(a) * cell * 0.055, cell * 0.05, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx + Math.cos(a) * cell * 0.05, fy + Math.sin(a) * cell * 0.05, cell * 0.045, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = '#fff7e6';
-      ctx.beginPath(); ctx.arc(fx, fy, cell * 0.04, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(fx, fy, cell * 0.036, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -156,9 +175,30 @@ function drawMaze(ctx, world) {
     if (d < nearestD) { nearestD = d; nearestGate = g; }
   }
   for (const g of m.gates) drawGate(ctx, world, g, X, Y, cell, g === nearestGate);
-  for (const b of m.moonBlooms) drawMoonBloom(ctx, world, b, X, Y, cell);
+  // v4 declutter: only the nearest ready moon-bloom carries a name tag;
+  // the rest are just glowing flowers. One label, no shouting chorus.
+  let nearestBloom = null, nearestBloomD = 1e9;
+  for (const b of m.moonBlooms) {
+    if (world.time < b.readyAt) continue;
+    const d = Math.hypot(b.x + 0.5 - world.player.x, b.y + 0.5 - world.player.y);
+    if (d < nearestBloomD) { nearestBloomD = d; nearestBloom = b; }
+  }
+  for (const b of m.moonBlooms) drawMoonBloom(ctx, world, b, X, Y, cell, b === nearestBloom);
   drawPortal(ctx, world, X, Y, cell);
   for (const b of m.braziers) drawBrazier(ctx, world, b, X, Y, cell);
+
+  // v4 depth: a soft dusk vignette settles over floor and hedges (subjects
+  // are drawn after it, so they stay bright), and warm lantern light pools
+  // around the keeper.
+  const vg = ctx.createRadialGradient(
+    ox + cell * m.cols / 2, oy + cell * m.rows / 2, cell * Math.min(m.cols, m.rows) * 0.34,
+    ox + cell * m.cols / 2, oy + cell * m.rows / 2, cell * Math.max(m.cols, m.rows) * 0.72);
+  vg.addColorStop(0, 'rgba(36,18,54,0)');
+  vg.addColorStop(1, 'rgba(36,18,54,0.30)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(X(0), Y(0), cell * m.cols, cell * m.rows);
+  glowDot(ctx, X(world.player.x), Y(world.player.y), cell * 3.4, '#ffb703', 0.20);
+  drawFireflyGuide(ctx, world, X, Y, cell);
 
   // Start marker, big enough to read at thumbnail size.
   glowDot(ctx, X(m.start.x + 0.5), Y(m.start.y + 0.5), cell * 0.9, '#2ec4b6', 0.4);
@@ -167,6 +207,7 @@ function drawMaze(ctx, world) {
 
   for (const w of world.wraiths) drawWraith(ctx, world, w, X, Y, cell);
   drawKeeper(ctx, world, X, Y, cell);
+  drawFireflyHalo(ctx, world, X, Y, cell);
 
   // NEW in v3: standing on a moon-bloom shows the big Q prompt — only then.
   const bloom = world.screen === 'playing' ? world.standingBloom() : null;
@@ -174,10 +215,11 @@ function drawMaze(ctx, world) {
     const ready = world.time >= bloom.readyAt;
     const pulse = 1 + Math.sin(t * 6) * 0.03;
     ctx.save();
-    ctx.translate(X(world.player.x), Y(world.player.y) - cell * 1.55);
+    // Below the keeper: the hat and face stay fully visible.
+    ctx.translate(X(world.player.x), Y(world.player.y) + cell * 1.62);
     ctx.scale(pulse, pulse);
     const [rx0, rx1] = mazeXRange(world);
-    pill(ctx, 0, 0, ready ? '🌸 Q — TURN THE HEDGES NOW' : `🌸 reopening… ${(bloom.readyAt - world.time).toFixed(1)}s`,
+    pill(ctx, 0, 0, ready ? '🌸 Q — TURN HEDGES!' : `🌸 reopening… ${(bloom.readyAt - world.time).toFixed(1)}s`,
       { font: `900 17px ${SANS}`, bg: ready ? '#5a189a' : 'rgba(51,32,77,0.95)', fg: '#f3e8ff', edge: '#e0aaff',
         clamp: [rx0 - X(world.player.x), rx1 - X(world.player.x)] });
     ctx.restore();
@@ -221,27 +263,35 @@ function drawMaze(ctx, world) {
   for (const f of m.flares) if (!f.taken) drawCrystal(ctx, world, f, X, Y, cell);
   drawPortalLabel(ctx, world, X, Y, cell);
 
-  // Gate countdown banner across the top of the maze.
+  // v4 declutter: ONE voice at the top of the maze. The gate countdown is
+  // a small quiet chip in the corner; it only becomes a banner in the last
+  // second — and not even then if the EXIT is open, because "run!" is the
+  // one message that matters. No more four banners shouting at once.
   if (world.screen === 'playing' && m.gates.length) {
-    const frac = Math.max(0, world.gateClock / world.level.gatePeriod);
     const warn = world.gateClock <= 1.0;
-    const bw = 380, bx = ox + (cell * m.cols - bw) / 2, by = Math.max(oy - 40, 68);
-    rr(ctx, bx, by, bw, 30, 15);
-    ctx.fillStyle = warn ? '#c2185b' : 'rgba(51,32,77,0.95)'; ctx.fill();
-    ctx.strokeStyle = warn ? '#ffd6e8' : C.brassHi; ctx.lineWidth = 2.2; ctx.stroke();
-    rr(ctx, bx + 4, by + 4, (bw - 8) * frac, 22, 11);
-    ctx.fillStyle = warn ? 'rgba(255,214,232,0.55)' : 'rgba(255,183,3,0.45)'; ctx.fill();
-    text(ctx, warn ? '⚠ THE HEDGES TURN NOW!' : `⚙ ${m.gates.length} HEDGES TURN IN ${world.gateClock.toFixed(1)}s`,
-      bx + bw / 2, by + 15.5, { font: `900 15.5px ${SANS}`, color: '#fff7e6', align: 'center' });
+    if (warn && !world.portalOpen) {
+      const bw = 340, bx = ox + (cell * m.cols - bw) / 2, by = Math.max(oy - 40, 68);
+      rr(ctx, bx, by, bw, 30, 15);
+      ctx.fillStyle = '#c2185b'; ctx.fill();
+      ctx.strokeStyle = '#ffd6e8'; ctx.lineWidth = 2.2; ctx.stroke();
+      text(ctx, '⚠ THE HEDGES TURN NOW!', bx + bw / 2, by + 15.5,
+        { font: `900 15.5px ${SANS}`, color: '#fff7e6', align: 'center' });
+    } else {
+      pill(ctx, ox + cell * m.cols - 92, oy + 20,
+        warn ? '⚙ hedges turn!' : `⚙ hedges turn ${world.gateClock.toFixed(1)}s`,
+        { font: `800 12.5px ${SANS}`,
+          bg: warn ? 'rgba(194,24,91,0.94)' : 'rgba(51,32,77,0.88)',
+          fg: warn ? '#ffe3ef' : '#e8dcff', edge: warn ? '#ffd6e8' : 'rgba(255,209,102,0.7)' });
+    }
   }
 
-  // NEW in v3: live combo pill under the gate banner while a chain runs —
-  // multiplier, last points, and the window draining away.
+  // Live combo pill, top centre, while a chain runs — multiplier, last
+  // points, and the window draining away. The only big pill up here.
   if (world.screen === 'playing' && world.combo.count >= 2 && t < world.combo.until) {
     const label = `🔥 ×${world.combo.mult} COMBO +${world.combo.lastPoints}`;
     ctx.font = `900 19px ${SANS}`;
     const w = ctx.measureText(label).width + 44, h = 38;
-    const bx = ox + (cell * m.cols - w) / 2, by = oy + 24;
+    const bx = ox + (cell * m.cols - w) / 2, by = oy + 10;
     rr(ctx, bx, by, w, h, h / 2);
     ctx.fillStyle = 'rgba(74,32,4,0.96)'; ctx.fill();
     ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.stroke();
@@ -255,7 +305,7 @@ function drawMaze(ctx, world) {
 // NEW in v3: a moon-bloom — a big lavender flower with a crescent heart.
 // Stand on it and press Q to turn every hedge. While it recharges the
 // petals grey out and a ring shows the wait.
-function drawMoonBloom(ctx, world, bloom, X, Y, cell) {
+function drawMoonBloom(ctx, world, bloom, X, Y, cell, labelled = false) {
   const cx = X(bloom.x + 0.5), cy = Y(bloom.y + 0.5);
   const t = world.time;
   const ready = t >= bloom.readyAt;
@@ -297,9 +347,9 @@ function drawMoonBloom(ctx, world, bloom, X, Y, cell) {
   ctx.beginPath(); ctx.arc(0, 0, cell * 0.23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   text(ctx, '☾', 0, 1, { font: `900 ${Math.max(15, cell * 0.34)}px ${SANS}`, color: '#5a189a', align: 'center' });
   ctx.restore();
-  if (!standing) {
-    pill(ctx, cx, cy - cell * 0.78, '🌸 MOON-BLOOM',
-      { font: `900 11.5px ${SANS}`, bg: 'rgba(60,9,108,0.94)', fg: '#f3e8ff', edge: '#c77dff', clamp: mazeXRange(world) });
+  if (labelled && !standing) { // v4: only the nearest ready bloom is named
+    pill(ctx, cx, cy - cell * 0.82, '🌸 MOON-BLOOM · Q',
+      { font: `900 12.5px ${SANS}`, bg: 'rgba(60,9,108,0.94)', fg: '#f3e8ff', edge: '#c77dff', clamp: mazeXRange(world) });
   }
 }
 
@@ -370,31 +420,129 @@ function drawExitHintLeaves(ctx, world, X, Y, cell) {
   ctx.restore();
 }
 
+// NEW in v4: the firefly guide stream — a flowing string of glowing dots
+// along the true route to the next sun-seed or the open EXIT, woken by
+// combo events. It reads at thumbnail size as a dotted light-path.
+function drawFireflyGuide(ctx, world, X, Y, cell) {
+  const f = world.fireflies;
+  if (!f || world.time >= f.guideUntil || !f.guidePath || f.guidePath.length < 2) return;
+  const fade = Math.min(1, (f.guideUntil - world.time) / 1.4);
+  const pts = f.guidePath.map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 }));
+  const segLen = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    segLen.push(d); total += d;
+  }
+  if (total <= 0) return;
+  const at = (dist) => {
+    let d = dist;
+    for (let i = 0; i < segLen.length; i++) {
+      if (d <= segLen[i] || i === segLen.length - 1) {
+        const k = segLen[i] ? Math.min(1, d / segLen[i]) : 0;
+        return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * k,
+                 y: pts[i].y + (pts[i + 1].y - pts[i].y) * k };
+      }
+      d -= segLen[i];
+    }
+    return pts[pts.length - 1];
+  };
+  // A faint golden thread under the dots, so the route reads as one path.
+  ctx.save();
+  ctx.globalAlpha = 0.52 * fade;
+  ctx.strokeStyle = C.firefly;
+  ctx.lineWidth = Math.max(3, cell * 0.10);
+  ctx.setLineDash([cell * 0.16, cell * 0.14]);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const px = X(p.x), py = Y(p.y) - cell * 0.12;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  ctx.restore();
+  const dots = TUNING.fireflyGuideDots;
+  for (let i = 0; i < dots; i++) {
+    const frac = (i / dots + world.time * 0.10) % 1; // stream flows to target
+    const p = at(frac * total);
+    const px = X(p.x), py = Y(p.y) - cell * 0.12 + Math.sin(world.time * 5 + i * 1.7) * cell * 0.05;
+    const r = cell * (0.13 + 0.11 * frac);
+    glowDot(ctx, px, py, r * 3.4, C.firefly, 0.85 * fade);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = '#fffbe0';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2.4, r * 0.55), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#d9a400';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(1.4, r * 0.28), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// NEW in v4: fireflies orbiting the keeper — a living halo whose size
+// grows with the combo multiplier. Golden, soft, unmistakably alive.
+function drawFireflyHalo(ctx, world, X, Y, cell) {
+  const f = world.fireflies;
+  if (!f || !f.count) return;
+  const cx = X(world.player.x), cy = Y(world.player.y) - cell * 0.25;
+  for (let i = 0; i < f.count; i++) {
+    const ang = i * 2.39996 + world.time * (0.55 + (i % 5) * 0.13);
+    const rad = cell * (0.72 + 0.38 * Math.sin(world.time * 1.3 + i * 2.1) + (i % 3) * 0.16);
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad * 0.62 + Math.sin(world.time * 3.1 + i * 1.3) * cell * 0.07;
+    const pulse = 0.65 + 0.35 * Math.sin(world.time * 4.2 + i * 2.7);
+    glowDot(ctx, px, py, cell * 0.30, C.firefly, 0.85 * pulse);
+    ctx.fillStyle = '#fffbe0';
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2, cell * 0.055), 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// v4 hedge: a real shrub, not a green tube. A cast shadow grounds it,
+// a dark under-canopy gives it thickness, then overlapping leaf puffs in
+// three greens build a rounded crown lit from the upper left, with a rare
+// flower or berry. Deterministic per segment, so it never shimmers.
 function hedgeSegment(ctx, x0, y0, x1, y1, cell, seedA, seedB) {
   ctx.save();
   ctx.lineCap = 'round';
-  // v3 pseudo-3D hedge: cast shadow low-right, dark side wall, thick body,
-  // sunlit top face — thickness you can read at 25% zoom, almost no speckle.
-  ctx.strokeStyle = 'rgba(43,29,63,0.38)'; ctx.lineWidth = cell * 0.52;
-  ctx.beginPath(); ctx.moveTo(x0 + cell * 0.05, y0 + cell * 0.13); ctx.lineTo(x1 + cell * 0.05, y1 + cell * 0.13); ctx.stroke();
-  ctx.strokeStyle = C.hedgeShadow; ctx.lineWidth = cell * 0.48;
-  ctx.beginPath(); ctx.moveTo(x0, y0 + cell * 0.05); ctx.lineTo(x1, y1 + cell * 0.05); ctx.stroke();
-  ctx.strokeStyle = C.hedge; ctx.lineWidth = cell * 0.42;
-  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.02); ctx.lineTo(x1, y1 - cell * 0.02); ctx.stroke();
-  ctx.strokeStyle = C.hedgeHi; ctx.lineWidth = cell * 0.20;
-  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.11); ctx.lineTo(x1, y1 - cell * 0.11); ctx.stroke();
-  ctx.strokeStyle = 'rgba(220,255,225,0.55)'; ctx.lineWidth = Math.max(1.6, cell * 0.055);
-  ctx.beginPath(); ctx.moveTo(x0, y0 - cell * 0.185); ctx.lineTo(x1, y1 - cell * 0.185); ctx.stroke();
-  // Two soft leaf puffs per segment, stable — calm, not confetti.
-  for (let i = 0; i < 2; i++) {
-    const f = 0.22 + hash2(seedA * 7 + i, seedB * 11) * 0.56;
-    const lx = x0 + (x1 - x0) * f + (hash2(seedB + i, seedA) - 0.5) * cell * 0.12;
-    const ly = y0 + (y1 - y0) * f - cell * 0.09 + (hash2(seedA + i, seedB + 3) - 0.5) * cell * 0.08;
-    ctx.fillStyle = 'rgba(126,212,145,0.50)';
-    ctx.beginPath(); ctx.arc(lx, ly, Math.max(2.2, cell * 0.085), 0, Math.PI * 2); ctx.fill();
-    if (hash2(seedA + i * 3, seedB + 21) > 0.86) {
-      ctx.fillStyle = hash2(seedB + i, seedA + 5) > 0.5 ? '#ff8fab' : '#ffd166';
-      ctx.beginPath(); ctx.arc(lx + cell * 0.05, ly - cell * 0.05, Math.max(2, cell * 0.07), 0, Math.PI * 2); ctx.fill();
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const px = -dy / len, py = dx / len; // perpendicular
+  // Cast shadow, low and to the right.
+  ctx.strokeStyle = 'rgba(43,29,63,0.34)'; ctx.lineWidth = cell * 0.54;
+  ctx.beginPath();
+  ctx.moveTo(x0 + cell * 0.07, y0 + cell * 0.15);
+  ctx.lineTo(x1 + cell * 0.07, y1 + cell * 0.15);
+  ctx.stroke();
+  // Dark under-canopy: the shaded side wall of the shrub.
+  ctx.strokeStyle = C.hedgeShadow; ctx.lineWidth = cell * 0.50;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + cell * 0.06);
+  ctx.lineTo(x1, y1 + cell * 0.06);
+  ctx.stroke();
+  // Leaf puffs: big dark ones low, mid greens, sunlit crowns on top.
+  const puffs = 5;
+  for (let i = 0; i < puffs; i++) {
+    const f = (i + 0.5) / puffs + (hash2(seedA * 7 + i, seedB * 11) - 0.5) * 0.10;
+    const wob = (hash2(seedB + i * 3, seedA) - 0.5) * cell * 0.14;
+    const bx = x0 + dx * f + px * wob;
+    const by = y0 + dy * f + py * wob;
+    const r = cell * (0.235 + hash2(seedA + i, seedB + 4) * 0.07);
+    ctx.fillStyle = C.hedge;
+    ctx.beginPath(); ctx.arc(bx, by + cell * 0.045, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = i % 2 ? C.hedgeMid : '#1d6b36';
+    ctx.beginPath(); ctx.arc(bx - cell * 0.03, by - cell * 0.035, r * 0.86, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(74,176,102,0.55)';
+    ctx.beginPath(); ctx.arc(bx - cell * 0.07, by - cell * 0.10, r * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(170,230,180,0.45)';
+    ctx.beginPath(); ctx.arc(bx - cell * 0.10, by - cell * 0.135, r * 0.27, 0, Math.PI * 2); ctx.fill();
+    // A rare flower or berry cluster nestled in the crown.
+    const roll = hash2(seedA + i * 13, seedB + 21);
+    if (roll > 0.90) {
+      ctx.fillStyle = roll > 0.96 ? '#ff8fab' : '#ffd166';
+      for (const [ox2, oy2] of [[0, 0], [0.09, 0.05], [-0.08, 0.06]]) {
+        ctx.beginPath();
+        ctx.arc(bx + cell * ox2, by - cell * 0.10 + cell * oy2, Math.max(2, cell * 0.052), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
   ctx.restore();
@@ -409,10 +557,19 @@ function drawHedges(ctx, world, X, Y, cell) {
     if (x === m.cols - 1 && c.e) hedgeSegment(ctx, X(x + 1), Y(y), X(x + 1), Y(y + 1), cell, x * 5, y + 9);
     if (y === m.rows - 1 && c.s) hedgeSegment(ctx, X(x), Y(y + 1), X(x + 1), Y(y + 1), cell, x, y * 3 + 9);
   }
-  // Pale stone posts where hedges meet — small and quiet in v3.
+  // Shrub crowns where hedges meet, so corners read as one living bush.
   for (let y = 0; y <= m.rows; y++) for (let x = 0; x <= m.cols; x++) {
-    ctx.fillStyle = 'rgba(232,220,192,0.85)';
-    ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(1.8, cell * 0.065), 0, Math.PI * 2); ctx.fill();
+    const touches =
+      (y < m.rows && x < m.cols && (m.cells[y][x].n || m.cells[y][x].w)) ||
+      (y > 0 && x < m.cols && m.cells[y - 1][x].s) ||
+      (x > 0 && y < m.rows && m.cells[y][x - 1].e);
+    if (!touches) continue;
+    ctx.fillStyle = C.hedge;
+    ctx.beginPath(); ctx.arc(X(x), Y(y) + cell * 0.04, cell * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.hedgeMid;
+    ctx.beginPath(); ctx.arc(X(x) - cell * 0.03, Y(y) - cell * 0.04, cell * 0.19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(120,214,140,0.8)';
+    ctx.beginPath(); ctx.arc(X(x) - cell * 0.08, Y(y) - cell * 0.11, cell * 0.10, 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -423,111 +580,131 @@ function edgeEnds(gate, X, Y) {
     : { x0: X(x), y0: Y(y + 1), x1: X(x + 1), y1: Y(y + 1), mx: X(x + 0.5), my: Y(y + 1), vertical: false };
 }
 
-// v3 gate: a brass door leaf spanning the whole corridor on a centre hinge.
-// Shut, the leaf lies along the hedge line; open, it has swung a quarter
-// turn into the corridor; mid-turn (gate.anim) it visibly swings between
-// the two. Stone-brass posts cap both ends, a big gear rides the hinge with
-// a countdown ring and a curved direction arrow. Only the gate nearest the
-// keeper gets the TURN! pill — the rest just show their rings.
+// v4 gate: an actual door. Two brass-capped frame posts stand at the
+// corridor mouth; a plank door hangs from the hinge post and swings —
+// shut it spans post to post, open it stands ajar into the corridor, and
+// mid-turn it visibly sweeps with a dashed motion arc. A small hinge gear
+// (not an eyeball) carries the mechanism; only the nearest gate shows a
+// countdown arc and the TURN! pill. Same door in every screenshot.
 function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
   const e = edgeEnds(gate, X, Y);
   const warn = world.screen === 'playing' && world.gateClock <= 1.0;
+  const hot = warn && isNearest; // only the nearest door flushes pink
   const turning = gate.anim > 0.04;
-  // Leaf angle: 0 = along the edge (shut), PI/2 = swung open. anim counts
-  // 1 -> 0 after a flip, easing the leaf from its old pose to the new one.
-  const target = gate.open ? Math.PI / 2 : 0;
-  const prev = gate.open ? 0 : Math.PI / 2;
+  // Door angle from shut: 0 = spanning the mouth, ~1.15 rad = swung open.
+  const target = gate.open ? 1.15 : 0;
+  const prev = gate.open ? 0 : 1.15;
   const f = gate.anim * gate.anim * (3 - 2 * gate.anim); // smoothstep
   const swing = target + (prev - target) * f;
-  const baseAng = e.vertical ? Math.PI / 2 : 0; // direction along the edge
+  const baseAng = e.vertical ? Math.PI / 2 : 0; // hinge -> latch direction
   const ang = baseAng + swing;
+  const hinge = { x: e.x0, y: e.y0 };
+  const L = cell * 1.0; // door length, post to post
 
-  if (warn && isNearest) glowDot(ctx, e.mx, e.my, cell * 1.15, '#ff2e7e', 0.45 + 0.2 * Math.sin(world.time * 14));
-  // Threshold line across the corridor mouth.
+  if (warn && isNearest) glowDot(ctx, e.mx, e.my, cell * 1.05, '#ff2e7e', 0.40 + 0.18 * Math.sin(world.time * 14));
+  // Worn threshold stones across the corridor mouth.
   ctx.save();
-  ctx.strokeStyle = gate.open ? 'rgba(185,126,30,0.55)' : 'rgba(107,74,8,0.65)';
-  ctx.lineWidth = Math.max(3, cell * 0.08); ctx.setLineDash([cell * 0.14, cell * 0.11]);
+  ctx.strokeStyle = gate.open ? 'rgba(120,200,130,0.75)' : 'rgba(150,90,40,0.8)';
+  ctx.lineWidth = Math.max(3.5, cell * 0.10); ctx.setLineDash([cell * 0.20, cell * 0.12]);
   ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke();
   ctx.restore();
+  // Motion arc: where the door's free edge sweeps, shown while it moves
+  // or is about to — "this door turns" in one glance.
+  if (turning || (warn && isNearest)) {
+    ctx.save();
+    ctx.strokeStyle = warn ? 'rgba(255,46,126,0.85)' : 'rgba(255,209,102,0.85)';
+    ctx.lineWidth = Math.max(2.6, cell * 0.065);
+    ctx.setLineDash([cell * 0.13, cell * 0.10]); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, L * 0.92, baseAng, baseAng + 1.15); ctx.stroke();
+    ctx.restore();
+  }
 
-  // The door leaf itself: thick brass slab with planks and rivets.
+  // The door itself: warm planks with two brass bands and a ring handle,
+  // hanging from the hinge post. Wood-brown against green hedge and pale
+  // stone, so it can never be mistaken for foliage or a coin.
   ctx.save();
-  ctx.translate(e.mx, e.my);
+  ctx.translate(hinge.x, hinge.y);
   ctx.rotate(ang);
-  const L = cell * 1.06, T = cell * 0.34;
-  ctx.fillStyle = 'rgba(43,29,63,0.35)';
-  rr(ctx, -L / 2 + cell * 0.04, -T / 2 + cell * 0.09, L, T, T * 0.42); ctx.fill();
-  const slab = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
-  slab.addColorStop(0, warn ? '#ffd6e8' : '#ffe1a0');
-  slab.addColorStop(0.45, warn ? '#ff8fab' : '#e8a83e');
-  slab.addColorStop(1, warn ? '#c2185b' : '#9a6414');
-  ctx.fillStyle = slab;
-  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2.2, cell * 0.055);
-  rr(ctx, -L / 2, -T / 2, L, T, T * 0.42); ctx.fill(); ctx.stroke();
-  // Plank seams across the leaf.
-  ctx.strokeStyle = 'rgba(107,74,8,0.75)'; ctx.lineWidth = Math.max(1.8, cell * 0.045);
-  for (const fx of [-0.30, -0.10, 0.10, 0.30]) {
+  const T = cell * 0.30; // door thickness as drawn
+  ctx.fillStyle = 'rgba(43,29,63,0.32)';
+  rr(ctx, cell * 0.05, -T / 2 + cell * 0.09, L, T, T * 0.30); ctx.fill();
+  const wood = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
+  wood.addColorStop(0, hot ? '#e88ca0' : '#c98a4b');
+  wood.addColorStop(0.5, hot ? '#c2185b' : '#a96a2e');
+  wood.addColorStop(1, hot ? '#8e0f42' : '#7c4a1c');
+  ctx.fillStyle = wood;
+  ctx.strokeStyle = '#4a2c0c'; ctx.lineWidth = Math.max(2.2, cell * 0.055);
+  rr(ctx, 0, -T / 2, L, T, T * 0.30); ctx.fill(); ctx.stroke();
+  // Plank seams along the door.
+  ctx.strokeStyle = 'rgba(74,44,12,0.8)'; ctx.lineWidth = Math.max(1.8, cell * 0.045);
+  for (const fx of [0.25, 0.5, 0.75]) {
     ctx.beginPath(); ctx.moveTo(L * fx, -T / 2 + 2); ctx.lineTo(L * fx, T / 2 - 2); ctx.stroke();
   }
-  // Rivets along both rails.
+  // Two brass bands with rivets.
+  for (const fx of [0.14, 0.86]) {
+    ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
+    ctx.fillRect(L * fx - cell * 0.045, -T / 2 + 1, cell * 0.09, T - 2);
+    ctx.fillStyle = '#6b4a08';
+    for (const fy of [-0.30, 0.30]) {
+      ctx.beginPath(); ctx.arc(L * fx, T * fy, Math.max(1.8, cell * 0.042), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Ring handle near the free edge.
+  ctx.strokeStyle = hot ? '#ffd6e8' : '#ffe1a0';
+  ctx.lineWidth = Math.max(2.6, cell * 0.06);
+  ctx.beginPath(); ctx.arc(L * 0.68, 0, cell * 0.105, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#6b4a08';
-  for (const fx of [-0.42, -0.20, 0.20, 0.42]) for (const fy of [-0.32, 0.32]) {
-    ctx.beginPath(); ctx.arc(L * fx, T * fy, Math.max(1.8, cell * 0.045), 0, Math.PI * 2); ctx.fill();
-  }
+  ctx.beginPath(); ctx.arc(L * 0.68, 0, Math.max(2, cell * 0.05), 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // Posts at both ends of the corridor mouth: stone base, brass cap.
+  // Frame posts at both ends of the mouth: stone pillars standing across
+  // the hedge line, brass caps on top. A door frame, unmistakably.
   for (const [px, py] of [[e.x0, e.y0], [e.x1, e.y1]]) {
-    ctx.fillStyle = '#8d7bb5';
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(baseAng);
+    ctx.fillStyle = 'rgba(43,29,63,0.35)';
+    rr(ctx, -cell * 0.13 + 2, -cell * 0.27 + 3, cell * 0.26, cell * 0.54, cell * 0.08); ctx.fill();
+    const stone = ctx.createLinearGradient(-cell * 0.13, 0, cell * 0.13, 0);
+    stone.addColorStop(0, '#b8a8cc'); stone.addColorStop(0.5, '#8d7bb5'); stone.addColorStop(1, '#6d5a8a');
+    ctx.fillStyle = stone;
     ctx.strokeStyle = '#4a3566'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(px, py, cell * 0.21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = warn ? '#ffd6e8' : C.brassHi;
-    ctx.strokeStyle = '#6b4a08';
-    ctx.beginPath(); ctx.arc(px, py, cell * 0.135, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath(); ctx.arc(px - cell * 0.045, py - cell * 0.045, cell * 0.04, 0, Math.PI * 2); ctx.fill();
+    rr(ctx, -cell * 0.13, -cell * 0.27, cell * 0.26, cell * 0.54, cell * 0.08); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
+    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.8;
+    rr(ctx, -cell * 0.17, -cell * 0.33, cell * 0.34, cell * 0.14, cell * 0.05); ctx.fill(); ctx.stroke();
+    rr(ctx, -cell * 0.17, cell * 0.19, cell * 0.34, cell * 0.14, cell * 0.05); ctx.fill(); ctx.stroke();
+    ctx.restore();
   }
 
-  // Countdown ring + curved direction arrow around the hinge gear.
-  const frac = Math.max(0, Math.min(1, world.gateClock / world.level.gatePeriod));
-  ctx.save();
-  ctx.strokeStyle = 'rgba(51,32,77,0.55)'; ctx.lineWidth = Math.max(3.5, cell * 0.09);
-  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.46, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = warn ? '#ff2e7e' : C.gold;
-  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.46, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
-  const aa = world.time * 1.8 + gate.phase * Math.PI;
-  ctx.strokeStyle = warn ? '#ff2e7e' : 'rgba(107,74,8,0.9)';
-  ctx.lineWidth = Math.max(2.6, cell * 0.07); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(e.mx, e.my, cell * 0.60, aa, aa + Math.PI * 0.85); ctx.stroke();
-  const hx = e.mx + Math.cos(aa + Math.PI * 0.85) * cell * 0.60;
-  const hy = e.my + Math.sin(aa + Math.PI * 0.85) * cell * 0.60;
-  ctx.fillStyle = warn ? '#ff2e7e' : 'rgba(107,74,8,0.9)';
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(aa + Math.PI * 0.85 + Math.PI / 2);
-  ctx.beginPath();
-  ctx.moveTo(0, -cell * 0.15); ctx.lineTo(cell * 0.12, cell * 0.09); ctx.lineTo(-cell * 0.12, cell * 0.09);
-  ctx.closePath(); ctx.fill(); ctx.restore();
-  ctx.restore();
-
-  // Big gear on the hinge, spinning fast while the leaf swings.
+  // Small hinge gear on the hinge post, spinning fast while the door
+  // swings. Only the nearest gate also gets the countdown arc around it.
+  if (isNearest && world.screen === 'playing') {
+    const frac = Math.max(0, Math.min(1, world.gateClock / world.level.gatePeriod));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(51,32,77,0.55)'; ctx.lineWidth = Math.max(3, cell * 0.075);
+    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.34, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = warn ? '#ff2e7e' : C.gold;
+    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.34, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   const spin = world.time * 0.7 + gate.anim * 9 + gate.phase * Math.PI;
   ctx.save();
-  ctx.translate(e.mx, e.my); ctx.rotate(spin);
-  ctx.fillStyle = warn ? '#ffd6e8' : C.brassHi;
+  ctx.translate(hinge.x, hinge.y); ctx.rotate(spin);
+  ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
   ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.8;
-  const gr = cell * 0.30;
+  const gr = cell * 0.17;
   for (let i = 0; i < 8; i++) {
     ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-gr * 0.26, -gr * 1.34, gr * 0.52, gr * 0.56);
+    ctx.fillRect(-gr * 0.26, -gr * 1.38, gr * 0.52, gr * 0.58);
   }
   ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#6b4a08';
-  ctx.beginPath(); ctx.arc(0, 0, gr * 0.42, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffe9a3';
-  ctx.beginPath(); ctx.arc(0, 0, gr * 0.18, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, gr * 0.40, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
   if ((warn || turning) && isNearest) {
-    pill(ctx, e.mx, e.my - cell * 0.92, 'TURN!',
+    pill(ctx, e.mx, e.my - cell * 0.95, 'TURN!',
       { font: `900 13px ${SANS}`, bg: '#c2185b', fg: '#fff', edge: '#ffd6e8', clamp: mazeXRange(world) });
   }
 }
@@ -745,86 +922,167 @@ function drawCrystal(ctx, world, f, X, Y, cell) {
   ctx.restore();
 }
 
-// The keeper, oversized: coral cloak, cream hood trim, big lantern.
+// v4 keeper: a little lantern-bearer with a tall bent pointed hat, a
+// streaming teal scarf and a coral cloak — a character, not a clown.
+// Face fully visible, lantern held high in the leading hand, warm light
+// ring at the feet. Oversized on purpose: the hero of every frame.
 function drawKeeper(ctx, world, X, Y, cell0) {
-  const cell = cell0 * 1.95; // v3: a size bigger again, grounded by shadow
+  const cell = cell0 * 1.95;
   const p = world.player, t = world.time;
   const cx = X(p.x), cy = Y(p.y);
   const bob = p.moving ? Math.abs(Math.sin(p.bob)) * cell * 0.07 : Math.sin(t * 2.2) * cell * 0.02;
   if (p.invuln > 0 && Math.floor(t * 10) % 2 === 0) ctx.globalAlpha = 0.45;
+  // Ground shadow and the lantern's warm ring of light.
   ctx.fillStyle = 'rgba(43,29,63,0.42)';
-  ctx.beginPath(); ctx.ellipse(cx + cell * 0.05, cy + cell * 0.38, cell * 0.40, cell * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#e4572e'; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.36, cell * 0.42, cell * 0.16, 0, 0, Math.PI * 2); ctx.stroke();
-  glowDot(ctx, cx, cy - cell * 0.1, cell * 1.5, '#ffb703', 0.45);
-  const sway = p.moving ? Math.sin(p.bob) * cell * 0.05 : 0;
-  const cloak = ctx.createLinearGradient(cx, cy - cell * 0.58, cx, cy + cell * 0.38);
+  ctx.beginPath(); ctx.ellipse(cx + cell * 0.05, cy + cell * 0.40, cell * 0.42, cell * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  glowDot(ctx, cx, cy - cell * 0.05, cell * 1.55, '#ffb703', 0.42);
+  ctx.strokeStyle = 'rgba(255,183,3,0.85)'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.38, cell * 0.44, cell * 0.17, 0, 0, Math.PI * 2); ctx.stroke();
+  const sway = p.moving ? Math.sin(p.bob) * cell * 0.05 : Math.sin(t * 2.2) * cell * 0.015;
+  // Scarf tail streaming behind, drawn first so the body overlaps it.
+  ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = cell * 0.15; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - p.facing * cell * 0.10, cy - cell * 0.20 - bob);
+  ctx.quadraticCurveTo(cx - p.facing * cell * 0.52, cy - cell * 0.14 - bob + sway,
+    cx - p.facing * cell * 0.68, cy + cell * 0.10 + sway * 1.8);
+  ctx.stroke();
+  ctx.strokeStyle = '#0f766e'; ctx.lineWidth = cell * 0.15;
+  ctx.beginPath();
+  ctx.moveTo(cx - p.facing * cell * 0.68, cy + cell * 0.10 + sway * 1.8);
+  ctx.lineTo(cx - p.facing * cell * 0.78, cy + cell * 0.22 + sway * 1.8);
+  ctx.stroke();
+  // Coral cloak over a cream tunic, belted, with little boots below.
+  const cloak = ctx.createLinearGradient(cx, cy - cell * 0.42, cx, cy + cell * 0.40);
   cloak.addColorStop(0, '#ff8c42'); cloak.addColorStop(1, '#d9481c');
   ctx.fillStyle = cloak;
   ctx.strokeStyle = '#8a2a0e'; ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.moveTo(cx, cy - cell * 0.60 - bob);
-  ctx.quadraticCurveTo(cx + cell * 0.38, cy - cell * 0.18 - bob, cx + cell * 0.34 + sway, cy + cell * 0.36);
-  ctx.quadraticCurveTo(cx, cy + cell * 0.26, cx - cell * 0.34 + sway, cy + cell * 0.36);
-  ctx.quadraticCurveTo(cx - cell * 0.38, cy - cell * 0.18 - bob, cx, cy - cell * 0.60 - bob);
+  ctx.moveTo(cx - cell * 0.26, cy - cell * 0.30 - bob);
+  ctx.quadraticCurveTo(cx + cell * 0.02, cy - cell * 0.40 - bob, cx + cell * 0.26, cy - cell * 0.30 - bob);
+  ctx.quadraticCurveTo(cx + cell * 0.38, cy + cell * 0.05 - bob, cx + cell * 0.34 + sway, cy + cell * 0.38);
+  ctx.quadraticCurveTo(cx, cy + cell * 0.28, cx - cell * 0.34 + sway, cy + cell * 0.38);
+  ctx.quadraticCurveTo(cx - cell * 0.38, cy + cell * 0.05 - bob, cx - cell * 0.26, cy - cell * 0.30 - bob);
   ctx.fill(); ctx.stroke();
-  // Hood with cream trim and face.
-  ctx.fillStyle = '#b23a12';
-  ctx.beginPath(); ctx.arc(cx, cy - cell * 0.36 - bob, cell * 0.27, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = cell * 0.07;
-  ctx.beginPath(); ctx.arc(cx, cy - cell * 0.36 - bob, cell * 0.24, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#fff3c4';
+  ctx.beginPath();
+  ctx.moveTo(cx - cell * 0.13, cy - cell * 0.26 - bob);
+  ctx.lineTo(cx + cell * 0.13, cy - cell * 0.26 - bob);
+  ctx.lineTo(cx + cell * 0.07, cy + cell * 0.24);
+  ctx.lineTo(cx - cell * 0.07, cy + cell * 0.24);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6b4a08';
+  ctx.fillRect(cx - cell * 0.20, cy + cell * 0.10 - bob * 0.4, cell * 0.40, cell * 0.085);
+  ctx.fillStyle = C.brassHi;
+  ctx.fillRect(cx - cell * 0.055, cy + cell * 0.10 - bob * 0.4, cell * 0.11, cell * 0.085);
+  ctx.fillStyle = '#5b3a1a';
+  for (const s of [-1, 1]) {
+    const step = p.moving ? Math.sin(p.bob + (s > 0 ? 0 : Math.PI)) * cell * 0.07 : 0;
+    rr(ctx, cx + s * cell * 0.17 - cell * 0.085, cy + cell * 0.36 + Math.max(0, step), cell * 0.17, cell * 0.10, cell * 0.04);
+    ctx.fill();
+  }
+  // Face: warm, clear, determined — nothing may cover it.
+  const fx = cx + p.facing * cell * 0.04, fy = cy - cell * 0.40 - bob;
   ctx.fillStyle = '#ffd9b3';
-  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05, cy - cell * 0.34 - bob, cell * 0.19, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c47b4a'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(fx, fy, cell * 0.225, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#263238';
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05 + s * cell * 0.08, cy - cell * 0.36 - bob, Math.max(1.8, cell * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(fx + s * cell * 0.085, fy - cell * 0.015, cell * 0.034, cell * 0.052, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(fx + s * cell * 0.085 + cell * 0.014, fy - cell * 0.04, cell * 0.016, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#263238';
   }
-  ctx.fillStyle = 'rgba(255,92,138,0.65)';
+  ctx.strokeStyle = '#8a4a1e'; ctx.lineWidth = Math.max(1.8, cell * 0.038); ctx.lineCap = 'round';
+  for (const s of [-1, 1]) { // brave little brows
+    ctx.beginPath();
+    ctx.moveTo(fx + s * cell * 0.135, fy - cell * 0.115);
+    ctx.lineTo(fx + s * cell * 0.045, fy - cell * 0.09);
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(fx, fy + cell * 0.045, cell * 0.085, 0.3, Math.PI - 0.3); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,120,130,0.55)';
   for (const s of [-1, 1]) {
-    ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05 + s * cell * 0.14, cy - cell * 0.27 - bob, cell * 0.05, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(fx + s * cell * 0.145, fy + cell * 0.055, cell * 0.048, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = '#8a4a1e'; ctx.lineWidth = Math.max(1.8, cell * 0.04); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx + p.facing * cell * 0.05, cy - cell * 0.28 - bob, cell * 0.08, 0.25, Math.PI - 0.25); ctx.stroke();
-  // Teal scarf streaming behind.
-  ctx.strokeStyle = '#2ec4b6'; ctx.lineWidth = cell * 0.13;
+  // Scarf wrapped at the neck.
+  ctx.strokeStyle = '#14b8a6'; ctx.lineWidth = cell * 0.13;
   ctx.beginPath();
-  ctx.moveTo(cx - cell * 0.18, cy - cell * 0.14 - bob);
-  ctx.quadraticCurveTo(cx - p.facing * cell * 0.48, cy - cell * 0.04 - bob + sway, cx - p.facing * cell * 0.60, cy + cell * 0.16 + sway * 1.6);
+  ctx.moveTo(cx - cell * 0.20, cy - cell * 0.24 - bob);
+  ctx.quadraticCurveTo(cx, cy - cell * 0.14 - bob, cx + cell * 0.20, cy - cell * 0.24 - bob);
   ctx.stroke();
-  // Big lantern in the leading hand.
-  const lx = cx + p.facing * cell * 0.48, ly = cy - cell * 0.02 - bob + Math.sin(t * 3.2) * cell * 0.03;
-  glowDot(ctx, lx, ly, cell * 1.0, '#ffb703', 0.8);
-  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2.4, cell * 0.06);
-  ctx.beginPath(); ctx.moveTo(cx + p.facing * cell * 0.22, cy - cell * 0.18 - bob); ctx.lineTo(lx, ly - cell * 0.24); ctx.stroke();
+  // Tall bent pointed hat, deep teal with a gold band and a star.
+  const hatG = ctx.createLinearGradient(cx, cy - cell * 1.05, cx, cy - cell * 0.5);
+  hatG.addColorStop(0, '#12836f'); hatG.addColorStop(1, '#0b5a4c');
+  ctx.fillStyle = hatG;
+  ctx.strokeStyle = '#063f34'; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - cell * 0.23, cy - cell * 0.62 - bob);
+  ctx.quadraticCurveTo(cx - cell * 0.10, cy - cell * 0.98 - bob, cx + p.facing * cell * 0.30, cy - cell * 1.04 - bob);
+  ctx.quadraticCurveTo(cx + cell * 0.10, cy - cell * 0.82 - bob, cx + cell * 0.23, cy - cell * 0.62 - bob);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#0f766e';
+  ctx.strokeStyle = '#063f34';
+  ctx.beginPath(); ctx.ellipse(cx, cy - cell * 0.605 - bob, cell * 0.33, cell * 0.085, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = C.gold; ctx.lineWidth = cell * 0.07;
+  ctx.beginPath();
+  ctx.moveTo(cx - cell * 0.20, cy - cell * 0.66 - bob);
+  ctx.quadraticCurveTo(cx, cy - cell * 0.59 - bob, cx + cell * 0.20, cy - cell * 0.66 - bob);
+  ctx.stroke();
+  text(ctx, '★', cx + p.facing * cell * 0.30, cy - cell * 1.03 - bob,
+    { font: `900 ${Math.max(14, cell * 0.22)}px ${SANS}`, color: C.gold, align: 'center' });
+  // Arm and big lantern, held high in the leading hand.
+  const lx = cx + p.facing * cell * 0.52, ly = cy - cell * 0.16 - bob + Math.sin(t * 3.2) * cell * 0.03;
+  ctx.strokeStyle = '#d9481c'; ctx.lineWidth = cell * 0.13;
+  ctx.beginPath();
+  ctx.moveTo(cx + p.facing * cell * 0.20, cy - cell * 0.22 - bob);
+  ctx.quadraticCurveTo(cx + p.facing * cell * 0.42, cy - cell * 0.30 - bob, lx, ly - cell * 0.26);
+  ctx.stroke();
+  glowDot(ctx, lx, ly, cell * 1.05, '#ffb703', 0.85);
+  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2.4, cell * 0.055);
+  ctx.beginPath(); ctx.arc(lx, ly - cell * 0.27, cell * 0.09, Math.PI, 0); ctx.stroke();
   ctx.fillStyle = '#4a2f04';
-  rr(ctx, lx - cell * 0.16, ly - cell * 0.24, cell * 0.32, cell * 0.44, cell * 0.07); ctx.fill();
+  rr(ctx, lx - cell * 0.17, ly - cell * 0.26, cell * 0.34, cell * 0.47, cell * 0.07); ctx.fill();
   ctx.fillStyle = '#ffe9a3';
-  rr(ctx, lx - cell * 0.105, ly - cell * 0.16, cell * 0.21, cell * 0.28, cell * 0.05); ctx.fill();
-  drawFlame(ctx, lx, ly + cell * 0.09, cell * 0.16, t * 1.7, '#fb8500');
+  rr(ctx, lx - cell * 0.11, ly - cell * 0.175, cell * 0.22, cell * 0.30, cell * 0.05); ctx.fill();
+  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2, cell * 0.04);
+  ctx.beginPath(); ctx.moveTo(lx, ly - cell * 0.175); ctx.lineTo(lx, ly + cell * 0.125); ctx.stroke();
+  drawFlame(ctx, lx, ly + cell * 0.10, cell * 0.17, t * 1.7, '#fb8500');
   ctx.globalAlpha = 1;
 }
 
-// The wraith, oversized: violet sheet, huge eyes, claws and teeth.
+// v4 wraith: a tattered violet cloak with a peaked hood, huge eyes,
+// long claws and a toothy grin. Its label always sits on the far side
+// from the keeper, so it never covers the hero.
 function drawWraith(ctx, world, w, X, Y, cell0) {
-  const cell = cell0 * 1.82; // v3: bigger, with a grounded shadow
+  const cell = cell0 * 1.82;
   const cx = X(w.x), cy = Y(w.y) + Math.sin(w.wobble) * cell * 0.06;
+  const labelBelow = world.player.y < w.y - 0.4; // keeper above -> label below
   glowDot(ctx, cx, cy, cell * 1.15, '#9d4edd', w.hunting ? 0.65 : 0.42);
   ctx.fillStyle = 'rgba(43,29,63,0.38)';
-  ctx.beginPath(); ctx.ellipse(cx + cell * 0.05, cy + cell * 0.50, cell * 0.40, cell * 0.13, 0, 0, Math.PI * 2); ctx.fill();
-  const body = ctx.createLinearGradient(cx, cy - cell * 0.55, cx, cy + cell * 0.5);
+  ctx.beginPath(); ctx.ellipse(cx + cell * 0.05, cy + cell * 0.52, cell * 0.40, cell * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  const body = ctx.createLinearGradient(cx, cy - cell * 0.62, cx, cy + cell * 0.52);
   body.addColorStop(0, '#c77dff');
-  body.addColorStop(1, 'rgba(90,24,154,0.82)');
+  body.addColorStop(0.55, '#9d4edd');
+  body.addColorStop(1, 'rgba(72,16,128,0.88)');
   ctx.fillStyle = body;
   ctx.strokeStyle = '#3c096c'; ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(cx - cell * 0.36, cy + cell * 0.44);
-  ctx.quadraticCurveTo(cx - cell * 0.46, cy - cell * 0.34, cx, cy - cell * 0.58);
-  ctx.quadraticCurveTo(cx + cell * 0.46, cy - cell * 0.34, cx + cell * 0.36, cy + cell * 0.44);
-  for (let i = 0; i < 4; i++) {
-    const fx = cx + cell * 0.36 - (i + 0.5) * cell * 0.18;
-    ctx.quadraticCurveTo(fx, cy + cell * (0.44 + (i % 2 ? 0.18 : -0.02) + Math.sin(w.wobble * 2 + i) * 0.05), fx - cell * 0.09, cy + cell * 0.44);
+  // Peaked hood, flowing sides, then a deeply tattered hem.
+  ctx.moveTo(cx - cell * 0.38, cy + cell * 0.40);
+  ctx.quadraticCurveTo(cx - cell * 0.48, cy - cell * 0.28, cx - cell * 0.16, cy - cell * 0.52);
+  ctx.quadraticCurveTo(cx - cell * 0.02, cy - cell * 0.72, cx + cell * 0.10, cy - cell * 0.56);
+  ctx.quadraticCurveTo(cx + cell * 0.44, cy - cell * 0.34, cx + cell * 0.38, cy + cell * 0.40);
+  const tatters = [0.62, 0.34, 0.58, 0.30, 0.60, 0.36];
+  for (let i = 0; i < tatters.length; i++) {
+    const fx = cx + cell * 0.38 - (i + 0.5) * (cell * 0.76 / tatters.length);
+    const dip = tatters[i] + Math.sin(w.wobble * 2.2 + i * 1.4) * 0.045;
+    ctx.lineTo(fx, cy + cell * dip);
+    ctx.lineTo(fx - cell * 0.76 / tatters.length / 2, cy + cell * 0.38);
   }
   ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Hood shadow framing the face.
+  ctx.fillStyle = 'rgba(42,10,68,0.55)';
+  ctx.beginPath(); ctx.ellipse(cx, cy - cell * 0.20, cell * 0.30, cell * 0.34, 0, 0, Math.PI * 2); ctx.fill();
   // Claws reaching for the keeper.
   ctx.strokeStyle = '#e0aaff'; ctx.lineWidth = Math.max(2.6, cell * 0.07); ctx.lineCap = 'round';
   for (const s of [-1, 1]) {
@@ -844,8 +1102,14 @@ function drawWraith(ctx, world, w, X, Y, cell0) {
       text(ctx, '✦', cx + s * cell * 0.16, cy - cell * 0.17,
         { font: `900 ${cell * 0.30}px ${SANS}`, color: '#219ebc', align: 'center' });
     }
-    pill(ctx, cx, cy - cell * 0.82, '💫 STUNNED',
-      { font: `900 ${Math.max(14, cell * 0.30)}px ${SANS}`, bg: 'rgba(7,89,133,0.96)', fg: '#d8f4ff', edge: '#7fd4ff', clamp: mazeXRange(world) });
+    // Circling stars sell the stun; the pill sits clear of the keeper.
+    for (let i = 0; i < 3; i++) {
+      const a = world.time * 3.4 + i * (Math.PI * 2 / 3);
+      text(ctx, '✦', cx + Math.cos(a) * cell * 0.34, cy - cell * 0.62 + Math.sin(a) * cell * 0.10,
+        { font: `900 ${Math.max(13, cell * 0.26)}px ${SANS}`, color: '#ffe97a', align: 'center' });
+    }
+    pill(ctx, cx, cy + (labelBelow ? cell * 0.86 : -cell * 0.92), '💫 STUNNED',
+      { font: `900 ${Math.max(13, cell * 0.27)}px ${SANS}`, bg: 'rgba(7,89,133,0.96)', fg: '#d8f4ff', edge: '#7fd4ff', clamp: mazeXRange(world) });
   } else {
     for (const s of [-1, 1]) {
       ctx.fillStyle = '#fff';
@@ -879,7 +1143,7 @@ function drawWraith(ctx, world, w, X, Y, cell0) {
     }
   }
   if (w.hunting && w.stun <= 0) {
-    pill(ctx, cx, cy - cell * 0.84, '!',
+    pill(ctx, cx, cy + (labelBelow ? cell * 0.84 : -cell * 0.90), '!',
       { font: `900 ${Math.max(18, cell * 0.42)}px ${SANS}`, bg: '#e63946', fg: '#fff', edge: '#ffd6da', clamp: mazeXRange(world) });
   }
 }
@@ -919,10 +1183,9 @@ function drawHud(ctx, world) {
   chip(`${'❤️'.repeat(Math.max(0, world.hearts))}${'🖤'.repeat(Math.max(0, TUNING.hearts - world.hearts))}`, '#ff5c8a');
 }
 
-// v3 side panel, slimmed hard: map title + %, objective in big type with a
-// seed bar, three fat tool tiles (icon + count + key, no small print), the
-// combo score, the dash bar, one line for the cost of being caught.
-// Everything left earns its pixels; nothing overlaps, nothing truncates.
+// v4 side panel, decluttered again: map, objective, three fat tool tiles,
+// dash bar, combo + firefly count, cost of being caught. No small print
+// anywhere — the title screen teaches controls, the panel just plays.
 function drawPanel(ctx, world, input) {
   const { x, y, w, h } = PANEL;
   rr(ctx, x, y, w, h, 18);
@@ -970,60 +1233,58 @@ function drawPanel(ctx, world, input) {
   toolTile(ctx, world, input, px + (tileW + 8) * 2, cy, tileW, 'bloom', '🌸',
     bloom ? (bloomReady ? 'NOW!' : `${Math.ceil(bloom.readyAt - world.time)}s`) : 'Q turn', 'Q',
     !!bloomReady);
-  cy += 96;
+  cy += 112;
 
-  // Ember dash bar.
-  text(ctx, '🔥 EMBER DASH — trail stuns 👻', px, cy,
-    { font: `900 13px ${SANS}`, color: '#ffc59e' });
-  cy += 13;
-  rr(ctx, px, cy, pw, 14, 7); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
-  rr(ctx, px, cy, pw * world.player.stamina, 14, 7);
+  // Ember dash bar: two big words and the bar. The trail stuns wraiths —
+  // the cover frame shows that better than small print ever did.
+  text(ctx, '🔥 DASH', px, cy + 2, { font: `900 16px ${SANS}`, color: '#ffc59e' });
+  text(ctx, 'trail stuns 👻', px + pw, cy + 2,
+    { font: `800 14px ${SANS}`, color: '#ffc59e', align: 'right' });
+  cy += 16;
+  rr(ctx, px, cy, pw, 16, 8); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill();
+  rr(ctx, px, cy, pw * world.player.stamina, 16, 8);
   const dg = ctx.createLinearGradient(px, 0, px + pw, 0);
   dg.addColorStop(0, '#fb8500'); dg.addColorStop(1, '#ffb703');
   ctx.fillStyle = dg; ctx.fill();
-  cy += 36;
+  cy += 46;
 
-  // Combo score box: live multiplier or the banked total, always legible.
+  // Combo + fireflies: the chain, its points, and how big the swarm is.
+  // On the title backdrop everything reads zero — no phantom score.
   const comboLive = world.combo.count >= 2 && world.time < world.combo.until;
-  rr(ctx, px, cy, pw, 56, 14);
-  ctx.fillStyle = comboLive ? 'rgba(122,58,4,0.85)' : 'rgba(69,42,104,0.85)'; ctx.fill();
+  rr(ctx, px, cy, pw, 72, 14);
+  ctx.fillStyle = comboLive ? 'rgba(122,58,4,0.88)' : 'rgba(69,42,104,0.85)'; ctx.fill();
   ctx.strokeStyle = comboLive ? C.gold : C.panelEdge; ctx.lineWidth = comboLive ? 2.6 : 1.8; ctx.stroke();
   text(ctx, comboLive ? `🔥 ×${world.combo.mult} COMBO` : '🔥 COMBO',
-    px + 14, cy + 19, { font: `900 17px ${SANS}`, color: comboLive ? '#ffe9a3' : C.dim });
-  text(ctx, `${world.combo.score} pts`, px + pw - 14, cy + 19,
-    { font: `900 17px ${SANS}`, color: '#fff', align: 'right' });
-  text(ctx, world.combo.best >= 2 ? `best chain ×${world.combo.best} · score ${world.score}` : `chain seed·burn·stun · score ${world.score}`,
-    px + 14, cy + 41, { font: `700 12.5px ${SANS}`, color: C.dim });
-  cy += 70;
+    px + 14, cy + 22, { font: `900 19px ${SANS}`, color: comboLive ? '#ffe9a3' : C.dim });
+  text(ctx, `${world.combo.score} pts`, px + pw - 14, cy + 22,
+    { font: `900 19px ${SANS}`, color: '#fff', align: 'right' });
+  const guide = world.fireflies && world.time < world.fireflies.guideUntil
+    ? (world.fireflies.guideKind === 'exit' ? ' → EXIT' : ' → seed') : '';
+  text(ctx, `✨ ${world.fireflies ? world.fireflies.count : 0} fireflies${guide}`,
+    px + 14, cy + 53, { font: `800 15.5px ${SANS}`, color: '#ffe97a' });
+  cy += 90;
 
   // The cost of a wrong turn, one line, nobody can miss it.
-  rr(ctx, px, cy, pw, 44, 14);
+  rr(ctx, px, cy, pw, 56, 14);
   ctx.fillStyle = 'rgba(90,24,154,0.55)'; ctx.fill();
   ctx.strokeStyle = '#c77dff'; ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, '👻 caught:  −1 ❤️  +8s', px + pw / 2, cy + 23,
-    { font: `900 17px ${SANS}`, color: '#fff', align: 'center' });
-  cy += 60;
-
-  text(ctx, 'WASD move · Shift dash', px + pw / 2, cy,
-    { font: `700 12.5px ${SANS}`, color: C.dim, align: 'center' });
-  cy += 20;
-  text(ctx, 'E burn · F flare · Q bloom · P pause', px + pw / 2, cy,
-    { font: `700 12.5px ${SANS}`, color: C.dim, align: 'center' });
+  text(ctx, '👻 caught:  −1 ❤️  +8s', px + pw / 2, cy + 29,
+    { font: `900 18px ${SANS}`, color: '#fff', align: 'center' });
 }
 
 // One fat tool tile: big icon, count, key pill. No subtitle, no overlap.
 function toolTile(ctx, world, input, x, y, w, id, icon, count, key, hot) {
-  const h = 88;
+  const h = 104;
   const hover = input && input.mouse.x >= x && input.mouse.x <= x + w && input.mouse.y >= y && input.mouse.y <= y + h;
   rr(ctx, x, y, w, h, 14);
   ctx.fillStyle = hot ? '#8a5a12' : hover ? '#5b3a86' : '#452a68';
   ctx.fill();
   ctx.strokeStyle = hot ? C.gold : C.panelEdge; ctx.lineWidth = hot ? 2.8 : 1.8; ctx.stroke();
-  text(ctx, icon, x + w / 2, y + 27, { font: '32px ' + SANS, align: 'center' });
-  text(ctx, count, x + w / 2, y + 55, { font: `900 16px ${SANS}`, color: hot ? '#ffe9a3' : '#fff', align: 'center' });
-  rr(ctx, x + w / 2 - 17, y + 66, 34, 17, 8.5);
+  text(ctx, icon, x + w / 2, y + 30, { font: '36px ' + SANS, align: 'center' });
+  text(ctx, count, x + w / 2, y + 62, { font: `900 18px ${SANS}`, color: hot ? '#ffe9a3' : '#fff', align: 'center' });
+  rr(ctx, x + w / 2 - 18, y + 74, 36, 18, 9);
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
-  text(ctx, key, x + w / 2, y + 75, { font: `900 12px ${SANS}`, color: '#ffe9a3', align: 'center' });
+  text(ctx, key, x + w / 2, y + 84, { font: `900 13px ${SANS}`, color: '#ffe9a3', align: 'center' });
   world.buttons.push({ id, x, y, w, h });
 }
 
@@ -1187,19 +1448,20 @@ function drawTitle(ctx, world, input) {
   text(ctx, 'The hedges turn. The thorns choke the shortcuts. Carry the light out.', cx, y + 134,
     { font: `italic 700 17px ${SERIF}`, color: C.dim, align: 'center' });
 
+  // v4: four lines, not five. Turning hedges and the moon-bloom share a
+  // line; the firefly swarm joins the seeds-and-combo line it belongs to.
   const how = [
-    ['⚙', 'Turning hedges', 'Brass gates swing shut and open on a timer — routes change under you.'],
-    ['🌸', 'Moon-bloom switch', 'Stand on a moon-bloom and press Q: every hedge turns NOW, on your timing.'],
+    ['⚙', 'Turning hedges & moon-blooms', 'Doors swing on a timer — or stand on a moon-bloom, press Q, turn them NOW.'],
     ['🔥', 'Burn thorns, dash in fire', 'Embers (E) burn vine shortcuts. Dashing leaves an ember trail that stuns wraiths.'],
-    ['🌞', 'Sun-seeds, portal & combo', 'Gather every seed to unseal the EXIT. Chain seed·burn·stun fast for ×2 ×3 combo points.'],
+    ['✨', 'Sun-seeds, fireflies & combo', 'Chain seed·burn·stun for combo points — fireflies gather and light the way on.'],
     ['👻', 'Mind the wraiths', 'Caught means −1 ❤️, +8 seconds, and waking at the last lit brazier.'],
   ];
-  let cy = y + 166;
+  let cy = y + 178;
   for (const [icon, head, body] of how) {
-    text(ctx, icon, x + 54, cy + 11, { font: '27px ' + SANS, align: 'center' });
-    text(ctx, head, x + 94, cy, { font: `900 17px ${SANS}`, color: '#fff' });
-    text(ctx, body, x + 94, cy + 23, { font: `600 13.5px ${SANS}`, color: C.dim });
-    cy += 50;
+    text(ctx, icon, x + 56, cy + 13, { font: '30px ' + SANS, align: 'center' });
+    text(ctx, head, x + 98, cy, { font: `900 18.5px ${SANS}`, color: '#fff' });
+    text(ctx, body, x + 98, cy + 26, { font: `600 14.5px ${SANS}`, color: C.dim });
+    cy += 58;
   }
 
   bigButton(ctx, world, input, cx - 185, cy + 2, 370, 62, 'start', '▶  ENTER THE MAZE', true);

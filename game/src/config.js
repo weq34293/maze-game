@@ -41,15 +41,26 @@ export const TUNING = {
   // inside the window raise the multiplier; points land in the score.
   comboWindowSec: 6,
   comboPoints: { seed: 100, burn: 150, trailStun: 200, flareStun: 150, bloom: 100 },
+  // NEW in v4: firefly swarm. Every combo event wakes more fireflies; they
+  // orbit the keeper as a living halo, and a guide stream of them drifts
+  // along the true route toward the next sun-seed (or the open EXIT).
+  fireflyBase: 3,           // always a few around the lantern
+  fireflyPerCombo: 4,       // extra fireflies per combo multiplier step
+  fireflyMax: 22,
+  fireflyGuideSec: 7,       // how long the guide stream flows after an event
+  fireflyGuideDots: 12,     // glowing dots strung along the route
 };
 
 export const PALETTE = {
-  // Twilight garden, deliberately bright: cream stone, thick green hedges,
-  // magenta thorns and gold — readable even shrunk to a contact sheet.
-  night: '#2b1d3f', night2: '#4a2a52',
-  soil: '#e8d9b0', soilLit: '#f7ead0', soilSeen: '#f2d492',
-  soilCold: '#b9b3cc', soilCold2: '#a8a2c2',
-  hedge: '#1e6b3a', hedgeHi: '#2f9e57', hedgeEdge: '#7ed491', hedgeShadow: '#123d22',
+  // v4 garden at golden dusk: warm flagstones where the keeper has walked,
+  // cool dusky lilac where the maze still sleeps, deep layered shrub hedges
+  // with sunlit crowns. Warm-vs-cool carries explored state; depth comes
+  // from hedge shadow, stone joints and a soft vignette, not from darkness.
+  night: '#241736', night2: '#46254e',
+  soil: '#e8d9b0', soilLit: '#f6e3ba', soilSeen: '#eec987',
+  soilCold: '#948db4', soilCold2: '#857ea9',
+  hedge: '#175c31', hedgeHi: '#2e9e57', hedgeEdge: '#8fe3a8', hedgeShadow: '#0d3319',
+  hedgeMid: '#1f7a3f', moss: '#7fae5a', firefly: '#ffe97a',
   brass: '#b97e1e', brassHi: '#ffd166',
   thorn: '#c2185b', thornHi: '#ff5c8a',
   gold: '#ffb703', ember: '#fb8500', flare: '#219ebc',
