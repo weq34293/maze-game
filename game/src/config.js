@@ -44,11 +44,11 @@ export const TUNING = {
   // NEW in v4: firefly swarm. Every combo event wakes more fireflies; they
   // orbit the keeper as a living halo, and a guide stream of them drifts
   // along the true route toward the next sun-seed (or the open EXIT).
-  fireflyBase: 3,           // always a few around the lantern
-  fireflyPerCombo: 4,       // extra fireflies per combo multiplier step
-  fireflyMax: 22,
+  fireflyBase: 5,           // always a few around the lantern (v4.1: denser halo)
+  fireflyPerCombo: 6,       // extra fireflies per combo multiplier step
+  fireflyMax: 28,
   fireflyGuideSec: 7,       // how long the guide stream flows after an event
-  fireflyGuideDots: 12,     // glowing dots strung along the route
+  fireflyGuideDots: 18,     // glowing dots strung along the route
 };
 
 export const PALETTE = {

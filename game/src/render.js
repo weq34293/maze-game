@@ -206,8 +206,8 @@ function drawMaze(ctx, world) {
     { font: `900 13px ${SANS}`, bg: 'rgba(10,80,74,0.95)', fg: '#a7f3ea', edge: '#2ec4b6' });
 
   for (const w of world.wraiths) drawWraith(ctx, world, w, X, Y, cell);
+  drawFireflyHalo(ctx, world, X, Y, cell); // behind the keeper: face stays clean
   drawKeeper(ctx, world, X, Y, cell);
-  drawFireflyHalo(ctx, world, X, Y, cell);
 
   // NEW in v3: standing on a moon-bloom shows the big Q prompt — only then.
   const bloom = world.screen === 'playing' ? world.standingBloom() : null;
@@ -215,8 +215,8 @@ function drawMaze(ctx, world) {
     const ready = world.time >= bloom.readyAt;
     const pulse = 1 + Math.sin(t * 6) * 0.03;
     ctx.save();
-    // Below the keeper: the hat and face stay fully visible.
-    ctx.translate(X(world.player.x), Y(world.player.y) + cell * 1.62);
+    // Well below the keeper (v4.1): hat, face and cloak stay fully visible.
+    ctx.translate(X(world.player.x), Y(world.player.y) + cell * 2.10);
     ctx.scale(pulse, pulse);
     const [rx0, rx1] = mazeXRange(world);
     pill(ctx, 0, 0, ready ? '🌸 Q — TURN HEDGES!' : `🌸 reopening… ${(bloom.readyAt - world.time).toFixed(1)}s`,
@@ -449,10 +449,10 @@ function drawFireflyGuide(ctx, world, X, Y, cell) {
   };
   // A faint golden thread under the dots, so the route reads as one path.
   ctx.save();
-  ctx.globalAlpha = 0.52 * fade;
+  ctx.globalAlpha = 0.78 * fade;
   ctx.strokeStyle = C.firefly;
-  ctx.lineWidth = Math.max(3, cell * 0.10);
-  ctx.setLineDash([cell * 0.16, cell * 0.14]);
+  ctx.lineWidth = Math.max(4.5, cell * 0.17);
+  ctx.setLineDash([cell * 0.24, cell * 0.13]);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
   pts.forEach((p, i) => {
@@ -466,14 +466,14 @@ function drawFireflyGuide(ctx, world, X, Y, cell) {
     const frac = (i / dots + world.time * 0.10) % 1; // stream flows to target
     const p = at(frac * total);
     const px = X(p.x), py = Y(p.y) - cell * 0.12 + Math.sin(world.time * 5 + i * 1.7) * cell * 0.05;
-    const r = cell * (0.13 + 0.11 * frac);
-    glowDot(ctx, px, py, r * 3.4, C.firefly, 0.85 * fade);
+    const r = cell * (0.19 + 0.14 * frac);
+    glowDot(ctx, px, py, r * 4.4, C.firefly, 0.95 * fade);
     ctx.save();
     ctx.globalAlpha = fade;
     ctx.fillStyle = '#fffbe0';
-    ctx.beginPath(); ctx.arc(px, py, Math.max(2.4, r * 0.55), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, Math.max(3.4, r * 0.62), 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#d9a400';
-    ctx.beginPath(); ctx.arc(px, py, Math.max(1.4, r * 0.28), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2, r * 0.32), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 }
@@ -486,13 +486,13 @@ function drawFireflyHalo(ctx, world, X, Y, cell) {
   const cx = X(world.player.x), cy = Y(world.player.y) - cell * 0.25;
   for (let i = 0; i < f.count; i++) {
     const ang = i * 2.39996 + world.time * (0.55 + (i % 5) * 0.13);
-    const rad = cell * (0.72 + 0.38 * Math.sin(world.time * 1.3 + i * 2.1) + (i % 3) * 0.16);
+    const rad = cell * (1.02 + 0.30 * Math.sin(world.time * 1.3 + i * 2.1) + (i % 3) * 0.16); // orbit clear of the face
     const px = cx + Math.cos(ang) * rad;
     const py = cy + Math.sin(ang) * rad * 0.62 + Math.sin(world.time * 3.1 + i * 1.3) * cell * 0.07;
-    const pulse = 0.65 + 0.35 * Math.sin(world.time * 4.2 + i * 2.7);
-    glowDot(ctx, px, py, cell * 0.30, C.firefly, 0.85 * pulse);
+    const pulse = 0.70 + 0.30 * Math.sin(world.time * 4.2 + i * 2.7);
+    glowDot(ctx, px, py, cell * 0.38, C.firefly, 0.90 * pulse);
     ctx.fillStyle = '#fffbe0';
-    ctx.beginPath(); ctx.arc(px, py, Math.max(2, cell * 0.055), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2.8, cell * 0.075), 0, Math.PI * 2); ctx.fill();
   }
 }
 
@@ -599,13 +599,13 @@ function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
   const baseAng = e.vertical ? Math.PI / 2 : 0; // hinge -> latch direction
   const ang = baseAng + swing;
   const hinge = { x: e.x0, y: e.y0 };
-  const L = cell * 1.0; // door length, post to post
+  const L = cell * 1.04; // door length, post to post (v4.1: slight overhang)
 
-  if (warn && isNearest) glowDot(ctx, e.mx, e.my, cell * 1.05, '#ff2e7e', 0.40 + 0.18 * Math.sin(world.time * 14));
+  if (warn && isNearest) glowDot(ctx, e.mx, e.my, cell * 1.25, '#ff2e7e', 0.45 + 0.18 * Math.sin(world.time * 14));
   // Worn threshold stones across the corridor mouth.
   ctx.save();
-  ctx.strokeStyle = gate.open ? 'rgba(120,200,130,0.75)' : 'rgba(150,90,40,0.8)';
-  ctx.lineWidth = Math.max(3.5, cell * 0.10); ctx.setLineDash([cell * 0.20, cell * 0.12]);
+  ctx.strokeStyle = gate.open ? 'rgba(120,200,130,0.85)' : 'rgba(150,90,40,0.9)';
+  ctx.lineWidth = Math.max(4.5, cell * 0.14); ctx.setLineDash([cell * 0.22, cell * 0.12]);
   ctx.beginPath(); ctx.moveTo(e.x0, e.y0); ctx.lineTo(e.x1, e.y1); ctx.stroke();
   ctx.restore();
   // Motion arc: where the door's free edge sweeps, shown while it moves
@@ -625,36 +625,36 @@ function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
   ctx.save();
   ctx.translate(hinge.x, hinge.y);
   ctx.rotate(ang);
-  const T = cell * 0.30; // door thickness as drawn
-  ctx.fillStyle = 'rgba(43,29,63,0.32)';
-  rr(ctx, cell * 0.05, -T / 2 + cell * 0.09, L, T, T * 0.30); ctx.fill();
+  const T = cell * 0.42; // door thickness as drawn (v4.1: 1.4x, reads at 768px)
+  ctx.fillStyle = 'rgba(43,29,63,0.38)';
+  rr(ctx, cell * 0.05, -T / 2 + cell * 0.11, L, T, T * 0.30); ctx.fill();
   const wood = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
-  wood.addColorStop(0, hot ? '#e88ca0' : '#c98a4b');
-  wood.addColorStop(0.5, hot ? '#c2185b' : '#a96a2e');
-  wood.addColorStop(1, hot ? '#8e0f42' : '#7c4a1c');
+  wood.addColorStop(0, hot ? '#f2a0b5' : '#f0bc66');
+  wood.addColorStop(0.5, hot ? '#c2185b' : '#d18a2e');
+  wood.addColorStop(1, hot ? '#8e0f42' : '#9c5f18');
   ctx.fillStyle = wood;
-  ctx.strokeStyle = '#4a2c0c'; ctx.lineWidth = Math.max(2.2, cell * 0.055);
+  ctx.strokeStyle = '#3d2206'; ctx.lineWidth = Math.max(3.2, cell * 0.08);
   rr(ctx, 0, -T / 2, L, T, T * 0.30); ctx.fill(); ctx.stroke();
   // Plank seams along the door.
-  ctx.strokeStyle = 'rgba(74,44,12,0.8)'; ctx.lineWidth = Math.max(1.8, cell * 0.045);
+  ctx.strokeStyle = 'rgba(61,34,6,0.85)'; ctx.lineWidth = Math.max(2.4, cell * 0.06);
   for (const fx of [0.25, 0.5, 0.75]) {
     ctx.beginPath(); ctx.moveTo(L * fx, -T / 2 + 2); ctx.lineTo(L * fx, T / 2 - 2); ctx.stroke();
   }
   // Two brass bands with rivets.
   for (const fx of [0.14, 0.86]) {
     ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
-    ctx.fillRect(L * fx - cell * 0.045, -T / 2 + 1, cell * 0.09, T - 2);
+    ctx.fillRect(L * fx - cell * 0.065, -T / 2 + 1, cell * 0.13, T - 2);
     ctx.fillStyle = '#6b4a08';
     for (const fy of [-0.30, 0.30]) {
-      ctx.beginPath(); ctx.arc(L * fx, T * fy, Math.max(1.8, cell * 0.042), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(L * fx, T * fy, Math.max(2.4, cell * 0.058), 0, Math.PI * 2); ctx.fill();
     }
   }
   // Ring handle near the free edge.
-  ctx.strokeStyle = hot ? '#ffd6e8' : '#ffe1a0';
-  ctx.lineWidth = Math.max(2.6, cell * 0.06);
-  ctx.beginPath(); ctx.arc(L * 0.68, 0, cell * 0.105, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = hot ? '#ffd6e8' : '#ffe9b0';
+  ctx.lineWidth = Math.max(3.4, cell * 0.085);
+  ctx.beginPath(); ctx.arc(L * 0.68, 0, cell * 0.145, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#6b4a08';
-  ctx.beginPath(); ctx.arc(L * 0.68, 0, Math.max(2, cell * 0.05), 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(L * 0.68, 0, Math.max(2.6, cell * 0.068), 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
   // Frame posts at both ends of the mouth: stone pillars standing across
@@ -663,17 +663,17 @@ function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
     ctx.save();
     ctx.translate(px, py);
     ctx.rotate(baseAng);
-    ctx.fillStyle = 'rgba(43,29,63,0.35)';
-    rr(ctx, -cell * 0.13 + 2, -cell * 0.27 + 3, cell * 0.26, cell * 0.54, cell * 0.08); ctx.fill();
-    const stone = ctx.createLinearGradient(-cell * 0.13, 0, cell * 0.13, 0);
-    stone.addColorStop(0, '#b8a8cc'); stone.addColorStop(0.5, '#8d7bb5'); stone.addColorStop(1, '#6d5a8a');
+    ctx.fillStyle = 'rgba(43,29,63,0.38)';
+    rr(ctx, -cell * 0.18 + 2, -cell * 0.38 + 3, cell * 0.36, cell * 0.76, cell * 0.10); ctx.fill();
+    const stone = ctx.createLinearGradient(-cell * 0.18, 0, cell * 0.18, 0);
+    stone.addColorStop(0, '#c9b8de'); stone.addColorStop(0.5, '#9a84c2'); stone.addColorStop(1, '#6d5a8a');
     ctx.fillStyle = stone;
-    ctx.strokeStyle = '#4a3566'; ctx.lineWidth = 2;
-    rr(ctx, -cell * 0.13, -cell * 0.27, cell * 0.26, cell * 0.54, cell * 0.08); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#3d2a55'; ctx.lineWidth = 2.8;
+    rr(ctx, -cell * 0.18, -cell * 0.38, cell * 0.36, cell * 0.76, cell * 0.10); ctx.fill(); ctx.stroke();
     ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
-    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.8;
-    rr(ctx, -cell * 0.17, -cell * 0.33, cell * 0.34, cell * 0.14, cell * 0.05); ctx.fill(); ctx.stroke();
-    rr(ctx, -cell * 0.17, cell * 0.19, cell * 0.34, cell * 0.14, cell * 0.05); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 2.4;
+    rr(ctx, -cell * 0.24, -cell * 0.47, cell * 0.48, cell * 0.19, cell * 0.06); ctx.fill(); ctx.stroke();
+    rr(ctx, -cell * 0.24, cell * 0.28, cell * 0.48, cell * 0.19, cell * 0.06); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 
@@ -682,18 +682,18 @@ function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
   if (isNearest && world.screen === 'playing') {
     const frac = Math.max(0, Math.min(1, world.gateClock / world.level.gatePeriod));
     ctx.save();
-    ctx.strokeStyle = 'rgba(51,32,77,0.55)'; ctx.lineWidth = Math.max(3, cell * 0.075);
-    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.34, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(51,32,77,0.60)'; ctx.lineWidth = Math.max(4, cell * 0.10);
+    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.46, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = warn ? '#ff2e7e' : C.gold;
-    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.34, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hinge.x, hinge.y, cell * 0.46, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
   const spin = world.time * 0.7 + gate.anim * 9 + gate.phase * Math.PI;
   ctx.save();
   ctx.translate(hinge.x, hinge.y); ctx.rotate(spin);
   ctx.fillStyle = hot ? '#ffd6e8' : C.brassHi;
-  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.8;
-  const gr = cell * 0.17;
+  ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 2.4;
+  const gr = cell * 0.23;
   for (let i = 0; i < 8; i++) {
     ctx.rotate(Math.PI / 4);
     ctx.fillRect(-gr * 0.26, -gr * 1.38, gr * 0.52, gr * 0.58);
@@ -704,8 +704,8 @@ function drawGate(ctx, world, gate, X, Y, cell, isNearest = false) {
   ctx.restore();
 
   if ((warn || turning) && isNearest) {
-    pill(ctx, e.mx, e.my - cell * 0.95, 'TURN!',
-      { font: `900 13px ${SANS}`, bg: '#c2185b', fg: '#fff', edge: '#ffd6e8', clamp: mazeXRange(world) });
+    pill(ctx, e.mx, e.my - cell * 1.05, 'TURN!',
+      { font: `900 16px ${SANS}`, bg: '#c2185b', fg: '#fff', edge: '#ffd6e8', clamp: mazeXRange(world) });
   }
 }
 
@@ -769,36 +769,37 @@ function drawPortal(ctx, world, X, Y, cell) {
   const m = world.maze, t = world.time;
   const cx = X(m.exit.x + 0.5), cy = Y(m.exit.y + 0.5);
   const open = world.portalOpen;
-  const beam = ctx.createLinearGradient(0, cy - cell * 3.6, 0, cy);
+  const beam = ctx.createLinearGradient(0, cy - cell * 3.9, 0, cy);
   beam.addColorStop(0, open ? 'rgba(74,222,128,0)' : 'rgba(255,183,3,0)');
-  beam.addColorStop(1, open ? 'rgba(74,222,128,0.50)' : 'rgba(255,183,3,0.34)');
+  beam.addColorStop(1, open ? 'rgba(74,222,128,0.70)' : 'rgba(255,183,3,0.44)');
   ctx.fillStyle = beam;
-  ctx.fillRect(cx - cell * 0.52, cy - cell * 3.6, cell * 1.04, cell * 3.6);
-  glowDot(ctx, cx, cy, cell * (open ? 2.3 : 1.8), open ? '#4ade80' : '#ffb703', open ? 0.65 : 0.45);
+  ctx.fillRect(cx - cell * 0.68, cy - cell * 3.9, cell * 1.36, cell * 3.9);
+  glowDot(ctx, cx, cy, cell * (open ? 2.9 : 2.2), open ? '#4ade80' : '#ffb703', open ? 0.78 : 0.55);
   ctx.save();
-  // Ground shadow, then stone pillars and the arch.
-  ctx.fillStyle = 'rgba(43,29,63,0.35)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.68, cell * 0.85, cell * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+  // Ground shadow, then stone pillars and the arch (v4.1: bigger, second
+  // focal point of the cover after the keeper).
+  ctx.fillStyle = 'rgba(43,29,63,0.38)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.74, cell * 1.02, cell * 0.23, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = open ? '#8a5a12' : '#7a6a8f';
-  ctx.lineWidth = cell * 0.34; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.34, cell * 0.78, Math.PI, 0); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - cell * 0.78, cy + cell * 0.34); ctx.lineTo(cx - cell * 0.78, cy + cell * 0.72); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx + cell * 0.78, cy + cell * 0.34); ctx.lineTo(cx + cell * 0.78, cy + cell * 0.72); ctx.stroke();
-  ctx.strokeStyle = open ? '#4ade80' : '#cbb8e8'; ctx.lineWidth = cell * 0.12;
-  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.34, cell * 0.78, Math.PI, 0); ctx.stroke();
+  ctx.lineWidth = cell * 0.42; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.36, cell * 0.95, Math.PI, 0); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - cell * 0.95, cy + cell * 0.36); ctx.lineTo(cx - cell * 0.95, cy + cell * 0.78); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + cell * 0.95, cy + cell * 0.36); ctx.lineTo(cx + cell * 0.95, cy + cell * 0.78); ctx.stroke();
+  ctx.strokeStyle = open ? '#4ade80' : '#cbb8e8'; ctx.lineWidth = cell * 0.16;
+  ctx.beginPath(); ctx.arc(cx, cy + cell * 0.36, cell * 0.95, Math.PI, 0); ctx.stroke();
   // Pillar capitals.
   for (const s of [-1, 1]) {
     ctx.fillStyle = open ? '#ffd166' : '#d9c8f2';
-    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.arc(cx + s * cell * 0.78, cy + cell * 0.34, cell * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(cx + s * cell * 0.95, cy + cell * 0.36, cell * 0.21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   // Swirl inside.
   for (let i = 0; i < 3; i++) {
     ctx.strokeStyle = i % 2 ? (open ? '#22c55e' : '#d9a441') : (open ? '#dcfce7' : '#8ecae6');
-    ctx.globalAlpha = 0.95 - i * 0.2;
-    ctx.lineWidth = Math.max(3.5, cell * (0.16 - i * 0.04));
+    ctx.globalAlpha = 0.98 - i * 0.18;
+    ctx.lineWidth = Math.max(4.5, cell * (0.20 - i * 0.05));
     ctx.beginPath();
-    ctx.arc(cx, cy + cell * 0.16, cell * (0.58 - i * 0.15),
+    ctx.arc(cx, cy + cell * 0.18, cell * (0.72 - i * 0.18),
       t * (open ? 2.6 : 0.8) + i * 2.1, t * (open ? 2.6 : 0.8) + i * 2.1 + Math.PI * 1.35);
     ctx.stroke();
   }
@@ -837,7 +838,7 @@ function drawPortalLabel(ctx, world, X, Y, cell) {
   }
   const labelY = Math.max(cy - cell * 1.52, oy + 16);
   pill(ctx, cx, labelY, open ? '✦ EXIT OPEN ✦' : '★ EXIT ★',
-    { font: `900 ${Math.max(19, cell * 0.46)}px ${SANS}`,
+    { font: `900 ${Math.max(21, cell * 0.54)}px ${SANS}`,
       bg: open ? '#15803d' : 'rgba(51,32,77,0.96)',
       fg: open ? '#dcfce7' : '#ffe9a3', edge: open ? '#4ade80' : C.gold, clamp: mazeXRange(world) });
 }
@@ -927,7 +928,7 @@ function drawCrystal(ctx, world, f, X, Y, cell) {
 // Face fully visible, lantern held high in the leading hand, warm light
 // ring at the feet. Oversized on purpose: the hero of every frame.
 function drawKeeper(ctx, world, X, Y, cell0) {
-  const cell = cell0 * 1.95;
+  const cell = cell0 * 2.24; // v4.1: 1.15x — hero reads first at thumbnail size
   const p = world.player, t = world.time;
   const cx = X(p.x), cy = Y(p.y);
   const bob = p.moving ? Math.abs(Math.sin(p.bob)) * cell * 0.07 : Math.sin(t * 2.2) * cell * 0.02;
@@ -935,8 +936,8 @@ function drawKeeper(ctx, world, X, Y, cell0) {
   // Ground shadow and the lantern's warm ring of light.
   ctx.fillStyle = 'rgba(43,29,63,0.42)';
   ctx.beginPath(); ctx.ellipse(cx + cell * 0.05, cy + cell * 0.40, cell * 0.42, cell * 0.15, 0, 0, Math.PI * 2); ctx.fill();
-  glowDot(ctx, cx, cy - cell * 0.05, cell * 1.55, '#ffb703', 0.42);
-  ctx.strokeStyle = 'rgba(255,183,3,0.85)'; ctx.lineWidth = 3.2;
+  glowDot(ctx, cx, cy - cell * 0.05, cell * 1.65, '#ffb703', 0.45);
+  ctx.strokeStyle = 'rgba(255,183,3,0.9)'; ctx.lineWidth = 3.8;
   ctx.beginPath(); ctx.ellipse(cx, cy + cell * 0.38, cell * 0.44, cell * 0.17, 0, 0, Math.PI * 2); ctx.stroke();
   const sway = p.moving ? Math.sin(p.bob) * cell * 0.05 : Math.sin(t * 2.2) * cell * 0.015;
   // Scarf tail streaming behind, drawn first so the body overlaps it.
@@ -1037,7 +1038,7 @@ function drawKeeper(ctx, world, X, Y, cell0) {
   ctx.moveTo(cx + p.facing * cell * 0.20, cy - cell * 0.22 - bob);
   ctx.quadraticCurveTo(cx + p.facing * cell * 0.42, cy - cell * 0.30 - bob, lx, ly - cell * 0.26);
   ctx.stroke();
-  glowDot(ctx, lx, ly, cell * 1.05, '#ffb703', 0.85);
+  glowDot(ctx, lx, ly, cell * 1.40, '#ffb703', 0.95);
   ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = Math.max(2.4, cell * 0.055);
   ctx.beginPath(); ctx.arc(lx, ly - cell * 0.27, cell * 0.09, Math.PI, 0); ctx.stroke();
   ctx.fillStyle = '#4a2f04';

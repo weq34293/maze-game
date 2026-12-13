@@ -137,8 +137,9 @@ export function stageShot(world, name) {
     world.exitHintPath = bfsPath(world.maze.cells, world.maze.cols, world.maze.rows,
       bloom, world.maze.exit, () => true) || [];
     world.exitHintUntil = world.time + 5;
-    // Stunned wraith in the trail behind; second wraith hunting in.
-    const trailCell = world.visitedPath[Math.max(0, world.visitedPath.length - 4)];
+    // Stunned wraith in the trail behind, clear of the keeper (v4.1: was
+    // crowding the hero's face); second wraith hunting in.
+    const trailCell = world.visitedPath[Math.max(0, world.visitedPath.length - 7)];
     if (world.wraiths[0]) {
       world.wraiths[0].x = trailCell.x + 0.5;
       world.wraiths[0].y = trailCell.y + 0.5;
