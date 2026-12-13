@@ -146,7 +146,33 @@ export function growMaze(level, seed) {
   shuffle(rng, farCells);
   const wraithSpawns = farCells.slice(0, level.wraiths);
 
-  return { cols, rows, cells, start, exit, gates, vines, seeds, embers, flares, braziers, wraithSpawns, route, seed };
+  // NEW in v3: moon-blooms — big flowers on junction cells. Standing on one
+  // and pressing Q turns every gate at once. They sit on open floor (never
+  // on a pickup, brazier, start or exit), so they block nothing and are
+  // reachable in both gate phases with every vine still unburned.
+  const bloomTaken = new Set(taken);
+  for (const b of braziers) bloomTaken.add(key(b.x, b.y));
+  const junctions = [];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (bloomTaken.has(key(x, y))) continue;
+    const open = DIRS.filter((d) => !cells[y][x][d.wall]).length;
+    const d = distFromStart[y][x];
+    if (open >= 3 && d > best * 0.22 && d < best * 0.9) junctions.push({ x, y });
+  }
+  shuffle(rng, junctions);
+  const moonBlooms = [];
+  for (const c of junctions) {
+    if (moonBlooms.length >= (level.blooms || 1)) break;
+    if (moonBlooms.some((b) => Math.abs(b.x - c.x) + Math.abs(b.y - c.y) < 7)) continue;
+    moonBlooms.push({ x: c.x, y: c.y, readyAt: 0 });
+  }
+  // Fallback: any free mid-maze cell, so every level always has its switch.
+  if (!moonBlooms.length) {
+    const mid = route[Math.floor(route.length / 2)] || start;
+    moonBlooms.push({ x: mid.x, y: mid.y, readyAt: 0 });
+  }
+
+  return { cols, rows, cells, start, exit, gates, vines, seeds, embers, flares, braziers, wraithSpawns, moonBlooms, route, seed };
 }
 
 // passable(a, b) decides whether the edge between adjacent cells may be crossed.

@@ -1,7 +1,10 @@
 // shots.js — deterministic screenshot staging (?shot=cover|title|deep|win).
-// One job: put the real game into its most legible states — mid-run with the
-// hedges turning, an ember-trail stun, the settlement — using only the
-// game's own state, so every screenshot is a true render.
+// One job: put the real game into its most legible states — the full loop
+// in one frame (seeds done, EXIT OPEN, trail stun, combo, gates mid-turn),
+// standing on a moon-bloom, the settlement — using only the game's own
+// state, so every screenshot is a true render.
+
+import { bfsPath } from './maze.js';
 
 function walkRoute(world, fraction) {
   const route = world.maze.route;
@@ -56,33 +59,62 @@ export function stageShot(world, name) {
     return true;
   }
   if (name === 'cover') {
-    // The strongest frame first: hedges turning NOW, a wraith hunting, the
-    // ember trail burning behind the keeper, seeds 2/3, EXIT marked.
+    // v3 cover = the whole loop in one frame: sun-seeds 3/3, EXIT OPEN with
+    // its green light column, keeper dashing on an ember trail that just
+    // stunned the wraith, a x3 combo running, brass gates mid-turn.
     world.setupLevel(2);
     world.screen = 'playing';
     world.intro = 0;
-    walkRoute(world, 0.46);
-    layEmberTrail(world, 6);
-    world.maze.seeds[0].taken = true;
-    world.maze.seeds[1].taken = true;
-    world.seedsHeld = 2;
+    walkRoute(world, 0.50);
+    layEmberTrail(world, 7);
+    for (const s of world.maze.seeds) s.taken = true;
+    world.seedsHeld = world.level.seeds; // 3/3 — portal unsealed
     world.embers = 2; world.flares = 2; world.hearts = 3;
+    world.player.stamina = 0.72;
     world.elapsed = 83;
-    world.gateClock = 0.8;
+    world.gateClock = 0.8; // hedges turning NOW
+    for (const g of world.maze.gates) g.anim = 0.55; // leaves mid-swing
     world.maze.braziers[0].lit = true;
-    placeWraithNear(world, 3, -2, true);
-    world.say('🌞 Sun-seed 2/3 — one more unseals the EXIT portal', 99);
+    // Combo chain live: seed -> burn -> trail stun, x3 just landed.
+    world.combo = { count: 3, mult: 3, until: world.time + 4.2, score: 750, best: 3, lastPoints: 600, lastKind: 'trailStun' };
+    // The wraith sits stunned in the ember trail behind the keeper.
+    const trailCell = world.visitedPath[Math.max(0, world.visitedPath.length - 7)];
+    if (world.wraiths[0]) {
+      world.wraiths[0].x = trailCell.x + 0.5;
+      world.wraiths[0].y = trailCell.y + 0.5;
+      world.wraiths[0].stun = 2.2;
+      world.wraiths[0].hunting = false;
+      world.wraiths[0].wobble = 1.1;
+      world.exploreAround(trailCell.x, trailCell.y, 1);
+    }
+    world.say('✦ EXIT OPEN — run for it!', 99);
     world.toast.until = world.time + 99;
     return true;
   }
   if (name === 'deep') {
-    // Ember Deep: the dash's ember trail just stunned a wraith, flare
-    // wind-leaves point to the exit, a vine is still burning open.
+    // Ember Deep, the other face of v3: keeper standing ON a moon-bloom with
+    // the big Q prompt up, gates all around, ember trail stunning one wraith
+    // while a second hunts, flare leaves pointing to the EXIT.
     world.setupLevel(4);
     world.screen = 'playing';
     world.intro = 0;
-    walkRoute(world, 0.58);
-    layEmberTrail(world, 8);
+    const bloom = world.maze.moonBlooms[0];
+    // Walk the true path from the start to the bloom, footprints and all.
+    const path = bfsPath(world.maze.cells, world.maze.cols, world.maze.rows,
+      world.maze.start, bloom, () => true) || [world.maze.start, bloom];
+    world.visitedPath = path.map((c) => ({ ...c }));
+    for (const c of path) world.exploreAround(c.x, c.y, 2);
+    for (const c of world.maze.route.slice(0, Math.floor(world.maze.route.length * 0.55))) {
+      world.exploreAround(c.x, c.y, 2);
+    }
+    world.player.x = bloom.x + 0.5;
+    world.player.y = bloom.y + 0.5;
+    world.player.moving = false;
+    world.player.bob = 2.2;
+    world.player.stamina = 0.85;
+    world.lastCell = { x: bloom.x, y: bloom.y };
+    world.steps = 34;
+    layEmberTrail(world, 7);
     world.maze.seeds[0].taken = true;
     world.maze.seeds[1].taken = true;
     world.seedsHeld = 2;
@@ -90,6 +122,7 @@ export function stageShot(world, name) {
     world.elapsed = 141;
     world.gateClock = 6.4;
     world.maze.braziers[0].lit = true;
+    world.combo = { count: 2, mult: 2, until: world.time + 4.6, score: 400, best: 2, lastPoints: 300, lastKind: 'burn' };
     const vine = world.maze.vines[0];
     if (vine) {
       vine.burned = true; vine.burnAnim = 0.8;
@@ -98,8 +131,10 @@ export function stageShot(world, name) {
       for (const p of world.particles) p.life = p.maxLife * 0.75;
     }
     world.rings.push({ x: world.player.x, y: world.player.y, r: 2.6, maxR: 4.2, color: '#219ebc', life: 0.8 });
-    world.showExitHintLeaves();
-    // The stunned wraith stands in the ember trail behind the keeper.
+    world.exitHintPath = bfsPath(world.maze.cells, world.maze.cols, world.maze.rows,
+      bloom, world.maze.exit, () => true) || [];
+    world.exitHintUntil = world.time + 5;
+    // Stunned wraith in the trail behind; second wraith hunting in.
     const trailCell = world.visitedPath[Math.max(0, world.visitedPath.length - 4)];
     if (world.wraiths[0]) {
       world.wraiths[0].x = trailCell.x + 0.5;
@@ -112,8 +147,9 @@ export function stageShot(world, name) {
       world.wraiths[1].x = world.player.x + 4.5;
       world.wraiths[1].y = world.player.y - 2.5;
       world.wraiths[1].hunting = true;
+      world.exploreAround(Math.floor(world.wraiths[1].x), Math.floor(world.wraiths[1].y), 1);
     }
-    world.say('🔥 Ember trail STUNNED the wraith — leaves point to EXIT', 99);
+    world.say('🔥 Trail STUNNED the wraith — leaves → EXIT', 99);
     world.toast.until = world.time + 99;
     return true;
   }
@@ -129,6 +165,7 @@ export function stageShot(world, name) {
     world.elapsed = 142;
     world.hearts = 3;
     world.steps = 88;
+    world.combo = { count: 0, mult: 1, until: 0, score: 1250, best: 4, lastPoints: 800, lastKind: 'trailStun' };
     world.best[3] = 142;
     world.unlocked = 5;
     for (const w of world.wraiths) { w.x = 10.5; w.y = 7.5; w.hunting = false; }

@@ -52,6 +52,10 @@ export class World {
     this.emberTrail = [];                // burning dash trail {x, y, until}
     this.exitHintUntil = 0;              // flare wind-leaves point to the exit
     this.exitHintPath = [];
+    // NEW in v3: combo chain. Events inside the window raise the multiplier;
+    // combo.score is real points, added into the level score.
+    this.combo = { count: 0, mult: 1, until: 0, score: 0, best: 0, lastPoints: 0, lastKind: '' };
+    this.floaters = [];                  // rising "+300" score text {x,y,text,color,born,until}
     this.elapsed = 0;
     this.steps = 0;
     this.lastCell = { ...m.start };
@@ -86,7 +90,7 @@ export class World {
   get score() {
     const parBonus = Math.max(0, Math.round((this.level.par - this.elapsed) * 10));
     return Math.max(0, 1000 + parBonus + this.seedsHeld * 150 + this.hearts * 200
-      + this.exploredPct * 2 - this.penalty * 10);
+      + this.exploredPct * 2 + this.combo.score - this.penalty * 10);
   }
   get stars() {
     if (this.elapsed <= this.level.par && this.hearts === TUNING.hearts) return 3;
@@ -203,6 +207,7 @@ export class World {
     this.burst(near.ex, near.ey, '#ffc94d', 22, 1.6, 0.8, 0.06);
     this.rings.push({ x: near.ex, y: near.ey, r: 0.2, maxR: 1.5, color: '#ff8a3d', life: 0.5 });
     sfx.burn();
+    this.addCombo('burn', near.ex, near.ey - 0.5, TUNING.comboPoints.burn);
     this.say('Thorn vine burned — the shortcut is open', 2.2);
     return true;
   }
@@ -226,6 +231,7 @@ export class World {
         this.burst(w.x, w.y, '#fb8500', 30, 2.4, 0.9, 0.08);
         this.rings.push({ x: w.x, y: w.y, r: 0.25, maxR: 1.1, color: '#fb8500', life: 0.6 });
         sfx.trailStun();
+        this.addCombo('trailStun', w.x, w.y - 0.7, TUNING.comboPoints.trailStun);
         this.say('Ember trail! The wraith stepped in your fire — STUNNED', 2.4);
         return true;
       }
@@ -261,8 +267,81 @@ export class World {
       if (Math.hypot(w.x - cx, w.y - cy) <= TUNING.flareRadius) { w.stun = TUNING.flareStunSec; stunned++; }
     }
     sfx.flare();
+    if (stunned) this.addCombo('flareStun', cx, cy - 0.6, TUNING.comboPoints.flareStun * stunned);
     this.showExitHintLeaves();
     this.say(stunned ? `Flare burst — ${stunned} wraith${stunned > 1 ? 's' : ''} stunned, leaves point to EXIT` : 'Flare burst — wind-leaves point to the EXIT', 2.4);
+    return true;
+  }
+
+  // NEW in v3: combo chain scoring. A seed, a burned vine, a trail stun, a
+  // flare stun or a moon-bloom turn inside the window raises the multiplier
+  // (x1, x2, x3...); base points x multiplier land in combo.score, which the
+  // level score includes. Let the window lapse and the chain resets.
+  addCombo(kind, x, y, basePoints) {
+    const c = this.combo;
+    c.count = this.time < c.until ? c.count + 1 : 1;
+    c.mult = Math.min(5, c.count);
+    c.best = Math.max(c.best, c.mult);
+    c.until = this.time + TUNING.comboWindowSec;
+    const points = basePoints * c.mult;
+    c.score += points;
+    c.lastPoints = points;
+    c.lastKind = kind;
+    this.floaters.push({
+      x, y,
+      text: c.mult >= 2 ? `×${c.mult} COMBO +${points}` : `+${points}`,
+      color: c.mult >= 3 ? '#ffd166' : c.mult === 2 ? '#ffb703' : '#fff3c4',
+      born: this.time, until: this.time + 1.5,
+    });
+    if (c.mult >= 2) sfx.combo(c.mult);
+    return points;
+  }
+
+  // NEW in v3: the moon-bloom under the keeper's feet, if any.
+  standingBloom() {
+    const cell = this.cellOf(this.player);
+    return this.maze.moonBlooms.find((b) => b.x === cell.x && b.y === cell.y) || null;
+  }
+
+  // Every brass gate flips at once and the shared timer restarts — used by
+  // the timer itself and by the moon-bloom switch.
+  flipAllGates() {
+    this.gateClock = this.level.gatePeriod;
+    this.gateWarned = false;
+    for (const g of this.maze.gates) { g.open = !g.open; g.anim = 1; }
+    if (this.maze.gates.length) { sfx.gateTurn(); this.shake = Math.max(this.shake, 0.25); }
+    this.collide(this.player, TUNING.playerRadius); // never inside a hedge
+    for (const w of this.wraiths) w.repath = 0;
+  }
+
+  // NEW in v3: moon-bloom switch. Stand on the flower, press Q: every hedge
+  // turns NOW, on your timing instead of the timer's — then the bloom needs
+  // a few seconds to reopen. Manual rerouting: open your shortcut, shut the
+  // wraith's corridor, reset the countdown before it traps you.
+  activateMoonBloom() {
+    const bloom = this.standingBloom();
+    if (!bloom) {
+      this.say('🌸 Stand on a moon-bloom, then press Q to turn every hedge', 2.2);
+      return false;
+    }
+    if (this.time < bloom.readyAt) {
+      this.say(`🌸 The moon-bloom is reopening… ${(bloom.readyAt - this.time).toFixed(1)}s`, 1.6);
+      sfx.bump();
+      return false;
+    }
+    bloom.readyAt = this.time + TUNING.moonBloomCooldownSec;
+    this.flipAllGates();
+    const bx = bloom.x + 0.5, by = bloom.y + 0.5;
+    this.burst(bx, by, '#e0aaff', 46, 2.8, 1.1, 0.08);
+    this.burst(bx, by, '#fff3c4', 24, 1.8, 0.9, 0.06);
+    this.rings.push({ x: bx, y: by, r: 0.3, maxR: 2.6, color: '#c77dff', life: 0.8 });
+    for (const g of this.maze.gates) { // petals burst at every turning gate
+      const { x, y, side } = parseEdge(g.edge);
+      this.burst(side === 'e' ? x + 1 : x + 0.5, side === 's' ? y + 1 : y + 0.5, '#e0aaff', 8, 1.6, 0.7, 0.055);
+    }
+    sfx.moonBloom();
+    this.addCombo('bloom', bx, by - 0.6, TUNING.comboPoints.bloom);
+    this.say('🌸 MOON-BLOOM! Every hedge turns — new routes open', 2.6);
     return true;
   }
 
@@ -294,14 +373,14 @@ export class World {
       sfx.gateWarn();
       this.say('The hedges are about to turn…', 1.4);
     }
-    if (this.gateClock <= 0) {
-      this.gateClock = this.level.gatePeriod;
-      this.gateWarned = false;
-      for (const g of this.maze.gates) { g.open = !g.open; g.anim = 1; }
-      if (this.maze.gates.length) { sfx.gateTurn(); this.shake = Math.max(this.shake, 0.25); }
-      this.collide(p, TUNING.playerRadius); // never leave the keeper inside a hedge
-      for (const w of this.wraiths) w.repath = 0;
+    if (this.gateClock <= 0) this.flipAllGates();
+
+    // Combo chain lapses when its window runs out (points already banked).
+    if (this.combo.count > 0 && this.time >= this.combo.until) {
+      this.combo.count = 0;
+      this.combo.mult = 1;
     }
+    this.floaters = this.floaters.filter((f) => f.until > this.time);
 
     // Movement with a dash that drains and refills.
     const mv = input.moveVector();
@@ -338,6 +417,7 @@ export class World {
     // Tools.
     if (input.consumePress('e')) this.burnVine();
     if (input.consumePress('f')) this.castFlare(p.x, p.y);
+    if (input.consumePress('q')) this.activateMoonBloom(); // moon-bloom switch
 
     this.collect(cell);
     this.updateWraiths(dt);
@@ -360,6 +440,7 @@ export class World {
     for (const s of m.seeds) if (near(s)) {
       s.taken = true; this.seedsHeld++;
       this.burst(s.x + 0.5, s.y + 0.5, '#ffc94d', 26, 2.0, 0.9, 0.07);
+      this.addCombo('seed', s.x + 0.5, s.y - 0.1, TUNING.comboPoints.seed);
       if (this.portalOpen) { sfx.unlock(); this.say('All sun-seeds gathered — the exit portal is OPEN', 3); }
       else { sfx.seed(); this.say(`Sun-seed ${this.seedsHeld}/${this.level.seeds} — the portal stirs`, 2.2); }
     }

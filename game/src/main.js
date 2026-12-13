@@ -50,6 +50,7 @@ function act(id) {
   else if (id === 'title') { world.setupLevel(world.levelIndex); world.screen = 'title'; }
   else if (id === 'burn') world.burnVine();
   else if (id === 'flare') world.castFlare(world.player.x, world.player.y);
+  else if (id === 'bloom') world.activateMoonBloom();
 }
 
 let last = performance.now();

@@ -81,4 +81,11 @@ export const sfx = {
   click() { tone(740, 0.06, { type: 'triangle', gain: 0.07 }); },
   trailStun() { noise(0.3, { gain: 0.16, freq: 1800, slideTo: 400 }); tone(988, 0.3, { type: 'triangle', gain: 0.1, slide: -500 }); },
   dash() { noise(0.16, { gain: 0.05, freq: 900, slideTo: 1800 }); },
+  // NEW in v3: the moon-bloom opens — a rising chime over the gate creak.
+  moonBloom() {
+    [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.42, { type: 'sine', gain: 0.11, delay: i * 0.07 }));
+    noise(0.8, { gain: 0.09, freq: 320, q: 2.0, slideTo: 150 });
+  },
+  // NEW in v3: combo blip, pitch climbs with the multiplier.
+  combo(mult) { tone(660 + Math.min(5, mult) * 140, 0.16, { type: 'triangle', gain: 0.10 }); },
 };
